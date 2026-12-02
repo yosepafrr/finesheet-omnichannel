@@ -2,6 +2,7 @@ import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChevronDown, PackageOpen } from "lucide-react";
 import SupplierAssignmentModal from "./SupplierAssignmentModal";
 import SupplierSelect from "./SupplierSelect";
 import ClusterMultiSelect from "./ClusterMultiSelect";
@@ -65,6 +66,48 @@ function BundleBadge({ compact = false }) {
             {!compact && "Bundle"}
         </span>
     );
+}
+
+function BundleToggle({ row, expanded, onToggle, mobile = false }) {
+    return <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={`bundle-components-${mobile ? "mobile" : "desktop"}-${row.id}`}
+        aria-label={`${expanded ? "Tutup" : "Lihat"} komponen bundle ${row.sku}`}
+        className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#304674] transition-colors hover:border-[#304674]/40 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#304674]/40 dark:border-slate-600 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
+    >
+        <ChevronDown size={14} className={`shrink-0 transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
+        {(row.components || []).length} komponen
+    </button>;
+}
+
+function BundleContents({ row, mobile = false }) {
+    const components = row.components || [];
+    const units = components.reduce((total, item) => total + Number(item.quantity || 0), 0);
+    return <motion.div
+        id={`bundle-components-${mobile ? "mobile" : "desktop"}-${row.id}`}
+        role="region"
+        aria-label={`Komponen bundle ${row.sku}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.15 }}
+        className="border-l-2 border-[#304674]/25 bg-slate-50/80 px-3 py-3 dark:border-blue-400/40 dark:bg-slate-900/40 sm:px-4"
+    >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 dark:border-slate-700">
+            <h4 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#304674] dark:text-blue-300"><PackageOpen size={15} />Komponen bundle</h4>
+            <span className="text-[11px] text-slate-500">{components.length} SKU / {units.toLocaleString("id-ID")} unit per bundle</span>
+        </div>
+        {components.length === 0 ? <p className="py-2 text-xs text-slate-500">Komponen bundle belum tersedia.</p> : <ul className="divide-y divide-slate-200/70 dark:divide-slate-700">
+            {components.map((item) => <li key={item.master_product_variant_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+                <div className="grid min-w-0 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-4">
+                    <div className="min-w-0"><p className="break-words text-xs font-semibold text-slate-800 dark:text-slate-100">{item.name || "Komponen tidak tersedia"}</p>{item.variant_name && <p className="mt-0.5 break-words text-[11px] text-slate-500">{item.variant_name}</p>}</div>
+                    <span className="break-all font-mono text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">{item.sku || "-"}</span>
+                </div>
+                <div className="min-w-14 text-right"><span className="text-sm font-bold tabular-nums text-[#304674] dark:text-blue-300">{Number(item.quantity || 0).toLocaleString("id-ID")}</span><span className="ml-1 text-[10px] text-slate-500">unit</span></div>
+            </li>)}
+        </ul>}
+    </motion.div>;
 }
 
 function AvailableStockLink({ row, align = "right", compact = false }) {
@@ -1015,6 +1058,13 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
     const canViewHpp = access.can("products.hpp.view");
     const canUseBulkActions = Object.values(actionPermissions).some(Boolean);
     const [rows, setRows] = useState([]);
+    const [expandedBundles, setExpandedBundles] = useState(() => new Set());
+    const toggleBundle = (id) => setExpandedBundles((previous) => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+    });
     const [detected, setDetected] = useState([]);
     const [filterOptions, setFilterOptions] = useState({ product_clusters: [], variant_clusters: [], suppliers: [] });
     const [productClusters, setProductClusters] = useState([]);
@@ -1521,7 +1571,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                         {clusterKey !== previousCluster && <tr className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/60"><td colSpan={bulkMode ? 8 : 7} className="px-5 py-2"><div className="flex items-center gap-2"><span className="material-symbols-rounded text-base text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span><span className="text-[10px] font-medium text-slate-400">{pageClusterCounts[clusterKey]} SKU</span></div></td></tr>}
                                         <tr className={`group transition-colors ${bulkMode && selectedIds.has(row.id) ? "bg-blue-50/60 dark:bg-blue-500/5" : "hover:bg-slate-50/80 dark:hover:bg-slate-700/30"}`}>
                                             {bulkMode && <td className="px-4 py-3"><SelectionCheckbox checked={selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} label={`Pilih SKU ${row.sku}`} /></td>}
-                                            <td className="px-5 py-3"><button type="button" onClick={() => handleProductClick(row)} className="flex w-full min-w-0 items-center gap-3 text-left"><ProductImage row={row} /><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#304674] dark:text-white">{row.name}</p>{row.is_bundle && <BundleBadge />}</div><p className="mt-0.5 truncate text-xs text-slate-500">{row.supplier_name || "Supplier belum ditentukan"}</p></div></button></td>
+                                            <td className="px-5 py-3"><button type="button" onClick={() => handleProductClick(row)} className="flex w-full min-w-0 items-center gap-3 text-left"><ProductImage row={row} /><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#304674] dark:text-white">{row.name}</p>{row.is_bundle && <BundleBadge />}</div><p className="mt-0.5 truncate text-xs text-slate-500">{row.supplier_name || "Supplier belum ditentukan"}</p></div></button>{row.is_bundle && <BundleToggle row={row} expanded={expandedBundles.has(row.id)} onToggle={() => toggleBundle(row.id)} />}</td>
                                             <td className="px-4 py-3"><span className="block truncate font-mono text-[13px] font-bold text-slate-800 dark:text-slate-100">{String(row.sku || "").toUpperCase()}</span><div className="mt-1.5 flex flex-wrap gap-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300">{label}</span>)}</div></td>
                                             <td className="px-4 py-3 text-right"><AvailableStockLink row={row} /></td>
                                             <td className="px-4 py-3 text-right">{canViewHpp ? (actionPermissions.hpp ? <button type="button" disabled={row.is_bundle} onClick={() => openValueModal(row, "hpp")} title={row.is_bundle ? "Dihitung dari komponen bundle" : "Edit HPP"} className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-800 transition-colors hover:bg-slate-100 hover:text-[#304674] disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:disabled:hover:text-slate-100"><span>{formatRp(row.hpp)}</span><span className="material-symbols-rounded text-[15px] text-slate-400">{row.is_bundle ? "calculate" : "edit"}</span></button> : <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">{formatRp(row.hpp)}</span>) : <span className="text-xs font-semibold text-slate-400">Akses dibatasi</span>}</td>
@@ -1529,6 +1579,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                             <td className="px-4 py-3"><MatchStatus row={row} /></td>
                                             <td className="px-3 py-3"><div className={busyId === row.id ? "pointer-events-none opacity-50" : ""}><ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => { window.location.hash = `/stock-management?product=${item.master_product_id}&variant=${item.id}`; }} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} /></div></td>
                                         </tr>
+                                        {row.is_bundle && expandedBundles.has(row.id) && <tr><td colSpan={bulkMode ? 8 : 7} className="px-5 pb-4 pt-0"><BundleContents row={row} /></td></tr>}
                                         </React.Fragment>;
                                     })}
                                 </tbody>
@@ -1576,6 +1627,10 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                         <SyncStatus row={row} />
                                         <MatchStatus row={row} />
                                     </div>
+                                    {row.is_bundle && <>
+                                        <BundleToggle row={row} expanded={expandedBundles.has(row.id)} onToggle={() => toggleBundle(row.id)} mobile />
+                                        {expandedBundles.has(row.id) && <div className="mt-3"><BundleContents row={row} mobile /></div>}
+                                    </>}
                                 </article>
                                 </React.Fragment>
                             ))}

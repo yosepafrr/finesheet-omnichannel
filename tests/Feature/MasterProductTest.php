@@ -494,6 +494,22 @@ class MasterProductTest extends TestCase
             ->assertJsonPath('variants.0.stock', 5)
             ->assertJsonCount(2, 'variants.0.components');
         $this->assertEquals(62000.0, $response->json('variants.0.hpp'));
+        $catalog = $this->getJson('/api/master-products')->assertOk()->json('data');
+        $bundleRow = collect($catalog)->firstWhere('sku', '3PCS-DSP-KLR-HHN-M');
+        $this->assertNotNull($bundleRow);
+        $this->assertCount(2, $bundleRow['components']);
+        $blackComponent = collect($bundleRow['components'])->firstWhere('master_product_variant_id', $black->id);
+        $this->assertSame('Kaos Dasar', $blackComponent['name']);
+        $this->assertSame('DSP-KLR-HTM-M', $blackComponent['sku']);
+        $this->assertSame(2, $blackComponent['quantity']);
+        $catalog = $this->getJson('/api/master-products')->assertOk()->json('data');
+        $bundleRow = collect($catalog)->firstWhere('sku', '3PCS-DSP-KLR-HHN-M');
+        $this->assertNotNull($bundleRow);
+        $this->assertCount(2, $bundleRow['components']);
+        $blackComponent = collect($bundleRow['components'])->firstWhere('master_product_variant_id', $black->id);
+        $this->assertSame('Kaos Dasar', $blackComponent['name']);
+        $this->assertSame('DSP-KLR-HTM-M', $blackComponent['sku']);
+        $this->assertSame(2, $blackComponent['quantity']);
         $this->assertDatabaseHas('master_product_bundle_components', [
             'component_variant_id' => $black->id,
             'quantity' => 2,
