@@ -320,6 +320,7 @@ class OrderController extends Controller
                     'revenue_amount' => $canViewFinance && $order->platform === 'Manual' ? ($financialBreakdown['revenue_amount'] ?? 0) : null,
                     'order_status' => $order->order_status,
                     'order_time' => $order->order_time?->setTimezone('Asia/Jakarta')->toIso8601String(),
+                    'ship_by_date' => $order->ship_by_date?->setTimezone('Asia/Jakarta')->toIso8601String(),
                     'created_at' => $order->created_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
                     'order_selling_price' => $order->order_selling_price,
                     'hpp_amount' => $canViewFinance ? $financialSummary['hpp_amount'] : null,

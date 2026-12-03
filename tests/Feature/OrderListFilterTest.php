@@ -264,6 +264,9 @@ class OrderListFilterTest extends TestCase
         ] as $sort => $expected) {
             $response = $this->getJson('/api/orders?statuses=PROCESSED&sort_by='.$sort)->assertOk();
             $this->assertSame($expected, array_column($response->json('orders'), 'order_sn'));
+            $orders = collect($response->json('orders'))->keyBy('order_sn');
+            $this->assertSame($a->ship_by_date->setTimezone('Asia/Jakarta')->toIso8601String(), $orders['SORT-A']['ship_by_date']);
+            $this->assertNull($orders['SORT-C']['ship_by_date']);
             $this->getJson('/api/orders?statuses=PROCESSED&sort_by='.$sort.'&per_page=1&page=2')
                 ->assertOk()->assertJsonPath('orders.0.order_sn', $expected[1]);
         }

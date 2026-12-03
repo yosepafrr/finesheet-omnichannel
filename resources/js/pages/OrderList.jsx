@@ -653,6 +653,10 @@ export default function OrderList() {
             return ORDER_SORT_OPTIONS.some((option) => option.value === saved) ? saved : "created_newest";
         } catch { return "created_newest"; }
     });
+    const showingShippingDeadline = selectedSort === "deadline_oldest" || selectedSort === "deadline_newest";
+    const orderDateLabel = (order) => showingShippingDeadline
+        ? `Batas kirim: ${order.ship_by_date ? formatDate(order.ship_by_date) : "Belum tersedia"}`
+        : formatDate(order.order_time);
     const [loading, setLoading] = useState(true);
     const [selectedFilterId, setSelectedFilterId] = useState(
         () => initialNavigation?.selectedFilterId || initialSaved?.selectedFilterId || "perlu_dikirim"
@@ -2190,8 +2194,8 @@ export default function OrderList() {
                                                                         {order.order_sn}
                                                                         <span className="material-symbols-rounded text-[14px]">{copiedSn === order.order_sn ? 'check' : 'content_copy'}</span>
                                                                     </button>
-                                                                    <div className="text-xs text-gray-400 dark:text-slate-500 mt-1" title="Waktu Order">
-                                                                        {formatDate(order.order_time)}
+                                                                    <div className="text-xs text-gray-400 dark:text-slate-500 mt-1" title={showingShippingDeadline ? "Batas kirim" : "Waktu Order"}>
+                                                                        {orderDateLabel(order)}
                                                                     </div>
                                                                     {store.isCombined && (
                                                                         <div className="mt-1.5 flex max-w-48 items-center gap-1.5 text-[10px] font-medium text-gray-500 dark:text-slate-400">
@@ -2591,7 +2595,7 @@ export default function OrderList() {
                                                                 )}
                                                             </div>
                                                             <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">
-                                                                {formatDate(order.order_time)}
+                                                                {orderDateLabel(order)}
                                                             </p>
                                                             {store.isCombined && (
                                                                 <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-gray-500 dark:text-slate-400">
