@@ -1,13 +1,16 @@
 import { useState } from "react";
 import axios from "axios";
+import GoogleLoginButton from "../../components/GoogleLoginButton";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 
 export default function Login() {
-    const [email, setEmail] = useState("");
+    const [login, setLogin] = useState("");
     const [password, setPassword] = useState("");
     const [remember, setRemember] = useState(false);
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const googleError = new URLSearchParams(window.location.hash.split('?')[1] || '').get('google_error');
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -17,7 +20,7 @@ export default function Login() {
         try {
             // Get CSRF cookie first
             await axios.get("/sanctum/csrf-cookie");
-            await axios.post("/login", { email, password, remember });
+            await axios.post("/login", { login, password, remember });
             // Redirect to React dashboard on success with full reload to re-seed auth state & CSRF
             window.location.href = "/#/dashboard";
             window.location.reload();
@@ -26,7 +29,7 @@ export default function Login() {
                 setErrors(err.response.data.errors || {});
             } else {
                 setErrors({
-                    email: ["Login gagal. Periksa email dan password Anda."],
+                    login: [err.response?.status === 429 ? "Terlalu banyak percobaan. Silakan coba beberapa saat lagi." : "Login gagal. Periksa email/nomor HP dan password Anda."],
                 });
             }
         } finally {
@@ -47,9 +50,7 @@ export default function Login() {
                 <div className="text-center mb-8">
                     <a href="/" className="inline-block group">
                         <span className="text-3xl font-bold tracking-tight items-center flex text-slate-900 dark:text-white group-hover:text-[#304674] dark:group-hover:text-blue-400 transition-colors">
-                            <span className="material-symbols-rounded mr-4">
-                                arrow_back
-                            </span>
+                            <ArrowLeft size={24} className="mr-4" />
                             <span className="font-normal">fine</span>sheet
                         </span>
                     </a>
@@ -61,30 +62,31 @@ export default function Login() {
                 {/* Card */}
                 <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-slate-900/50 border border-white/50 dark:border-slate-700/50 p-8">
                     <form onSubmit={handleSubmit} className="space-y-5">
+                        {googleError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{googleError}</div>}
                         {/* Email */}
                         <div>
-                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                Email
+                            <label htmlFor="login-identifier" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                Email / Nomor HP
                             </label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                    <span className="material-symbols-rounded text-xl">
-                                        mail
-                                    </span>
+                                    <Mail size={20} />
                                 </span>
                                 <input
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
+                                    id="login-identifier"
+                                    type="text"
+                                    autoComplete="username"
+                                    value={login}
+                                    onChange={(e) => setLogin(e.target.value)}
                                     className="w-full pl-11 pr-4 py-3 bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#304674] dark:focus:ring-blue-500 focus:border-transparent transition-all text-sm"
-                                    placeholder="nama@email.com"
+                                    placeholder="nama@email.com atau 08xxxxxxxxxx"
                                     required
                                     autoFocus
                                 />
                             </div>
-                            {errors.email && (
+                            {(errors.login || errors.email) && (
                                 <p className="mt-1.5 text-xs text-red-500">
-                                    {errors.email[0]}
+                                    {(errors.login || errors.email)[0]}
                                 </p>
                             )}
                         </div>
@@ -96,9 +98,7 @@ export default function Login() {
                             </label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                    <span className="material-symbols-rounded text-xl">
-                                        lock
-                                    </span>
+                                    <LockKeyhole size={20} />
                                 </span>
                                 <input
                                     type={showPassword ? "text" : "password"}
@@ -112,16 +112,14 @@ export default function Login() {
                                 />
                                 <button
                                     type="button"
+                                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                                    title={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                                     onClick={() =>
                                         setShowPassword(!showPassword)
                                     }
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                                 >
-                                    <span className="material-symbols-rounded text-xl">
-                                        {showPassword
-                                            ? "visibility_off"
-                                            : "visibility"}
-                                    </span>
+                                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                                 </button>
                             </div>
                             {errors.password && (
@@ -147,7 +145,7 @@ export default function Login() {
                                 </span>
                             </label>
                             <a
-                                href="/forgot-password"
+                                href="#/forgot-password"
                                 className="text-sm font-medium text-[#304674] dark:text-blue-400 hover:underline"
                             >
                                 Lupa password?
@@ -180,8 +178,10 @@ export default function Login() {
                         <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
                     </div>
 
+                    <GoogleLoginButton />
+
                     {/* Register Link */}
-                    <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+                    <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
                         Belum punya akun?{" "}
                         <a
                             href="#/register"

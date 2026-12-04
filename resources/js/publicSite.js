@@ -14,6 +14,8 @@ export const PUBLIC_ROUTES = [
     "/",
     "",
     "/login",
+    "/forgot-password",
+    "/reset-password",
     "/register",
     "/meet-the-creators",
     "/privacy-policy",

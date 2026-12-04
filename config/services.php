@@ -18,6 +18,29 @@ return [
         'token' => env('POSTMARK_TOKEN'),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', rtrim(env('APP_URL', 'http://localhost:8000'), '/').'/auth/google/callback'),
+        'guzzle' => [
+            'connect_timeout' => 5,
+            'timeout' => 15,
+            'verify' => true,
+            // Windows PHP may not ship a CA bundle; use the OS trust store.
+            'curl' => PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')
+                ? [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]
+                : [],
+        ],
+    ],
+
+    'whatsapp' => [
+        'token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'template' => env('WHATSAPP_OTP_TEMPLATE'),
+        'language' => env('WHATSAPP_OTP_LANGUAGE', 'id'),
+        'version' => env('WHATSAPP_API_VERSION', 'v23.0'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_KEY'),
     ],

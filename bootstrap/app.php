@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [\Illuminate\Session\Middleware\AuthenticateSession::class]);
         $middleware->alias([
             'access.profile' => EnforceAccessProfile::class,
         ]);
@@ -23,5 +24,5 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['token']);
     })->create();

@@ -40,6 +40,8 @@ const MasterProductDetail = lazy(() => import('./pages/MasterProductDetail'));
 const StockManagement = lazy(() => import('./pages/StockManagement'));
 const ShopeeBoost = lazy(() => import('./pages/ShopeeBoost'));
 const Login = lazy(() => import('./pages/auth/Login'));
+const ForgotPassword = lazy(() => import('./pages/auth/PasswordRecovery'));
+const ResetPassword = lazy(() => import('./pages/auth/PasswordRecovery').then(({ default: Page }) => ({ default: () => <Page reset /> })));
 const Register = lazy(() => import('./pages/auth/Register'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
@@ -65,6 +67,8 @@ const routes = {
     '/team-access': TeamAccess,
     '/fulfillment-settings': FulfillmentSettings,
     '/login': Login,
+    '/forgot-password': ForgotPassword,
+    '/reset-password': ResetPassword,
     '/register': Register,
     '/privacy-policy': PrivacyPolicy,
     '/terms-of-service': TermsOfService,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccessControlService;
+use App\Services\PhoneNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -19,27 +20,25 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(Request $request): Response
     {
+        $identifier = trim((string) $request->input('login', $request->input('email', '')));
+        $request->merge(['login' => $identifier]);
         $request->validate([
-            'email' => ['required', 'string', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
 
         $this->ensureIsNotRateLimited($request);
 
-        $user = User::where('email', $request->email)->first();
+        $phone = app(PhoneNumberService::class)->normalize($identifier);
+        $user = str_contains($identifier, '@')
+            ? User::whereRaw('LOWER(email) = ?', [Str::lower($identifier)])->first()
+            : ($phone ? User::where('phone', $phone)->whereNotNull('phone_verified_at')->first() : null);
 
-        if (! $user) {
-            RateLimiter::hit($this->throttleKey($request));
-            throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
-            ]);
-        }
-
-        if (! Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {
+        if (! $user || ! $user->password_login_enabled || ! Auth::attempt(['email' => $user->email, 'password' => $request->password], $request->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey($request));
 
             throw ValidationException::withMessages([
-                'password' => 'Wrong password',
+                'password' => 'Email/nomor HP atau password tidak sesuai.',
             ]);
         }
 
@@ -90,6 +89,8 @@ class AuthenticatedSessionController extends Controller
      */
     protected function throttleKey(Request $request): string
     {
-        return Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
+        $identifier = (string) $request->input('login', $request->input('email', ''));
+        $identifier = app(PhoneNumberService::class)->normalize($identifier) ?? Str::lower(trim($identifier));
+        return hash('sha256', $identifier.'|'.$request->ip());
     }
 }

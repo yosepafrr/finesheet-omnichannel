@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import GoogleLoginButton from "../../components/GoogleLoginButton";
 
 export default function Register() {
     const [name, setName] = useState("");
@@ -258,8 +259,9 @@ export default function Register() {
                     </div>
 
                     {/* Login Link */}
+                    <GoogleLoginButton />
                     <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-                        Sudah punya akun?{" "}
+                        <span className="inline-block mt-5">Sudah punya akun?</span>{" "}
                         <a
                             href="#/login"
                             className="font-bold text-[#304674] dark:text-blue-400 hover:underline"
