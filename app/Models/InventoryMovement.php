@@ -9,6 +9,7 @@ class InventoryMovement extends Model
     protected $fillable = [
         'user_id',
         'master_product_variant_id',
+        'stock_profile_id',
         'type',
         'on_hand_delta',
         'on_order_delta',

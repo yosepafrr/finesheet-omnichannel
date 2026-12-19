@@ -1,6 +1,7 @@
 import { Building2, Check, ChevronDown, Plus, Search } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ModalPortalContext } from "@/components/ui/ModalOverlay";
 
 export default function SupplierSelect({
     value = "",
@@ -11,12 +12,16 @@ export default function SupplierSelect({
     onManageSuppliers,
     disabled = false,
     buttonClassName = "",
+    appearance,
+    ariaLabel,
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [position, setPosition] = useState(null);
+    const modalPortalTarget = useContext(ModalPortalContext);
     const buttonRef = useRef(null);
     const panelRef = useRef(null);
+    const unified = appearance === "finesheet";
 
     const normalizedValue = String(value ?? "");
     const selectedSupplier = suppliers.find((supplier) => String(supplier.id) === normalizedValue);
@@ -114,21 +119,28 @@ export default function SupplierSelect({
                 type="button"
                 disabled={disabled}
                 onClick={() => setOpen((current) => !current)}
-                className={`flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-3 text-left text-sm text-slate-700 shadow-sm transition-colors hover:border-[#304674] focus:outline-none focus:ring-2 focus:ring-[#304674]/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 ${buttonClassName}`}
+                className={unified
+                    ? `fs-select-trigger fs-select-trigger-compact text-slate-800 dark:text-slate-100 ${open ? "fs-select-trigger-open" : ""} ${buttonClassName}`
+                    : `flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-3 text-left text-sm text-slate-700 shadow-sm transition-colors hover:border-[#304674] focus:outline-none focus:ring-2 focus:ring-[#304674]/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 ${buttonClassName}`}
+                role={unified ? "combobox" : undefined}
+                aria-label={ariaLabel}
                 aria-expanded={open}
                 aria-haspopup="listbox"
             >
-                <span className="flex min-w-0 items-center gap-2">
+                {unified ? <>
+                    <span className="fs-select-icon" aria-hidden="true"><Building2 className="h-4 w-4" /></span>
+                    <span className="min-w-0 flex-1 truncate text-left">{selectedLabel}</span>
+                </> : <span className="flex min-w-0 items-center gap-2">
                     <Building2 className="h-4 w-4 shrink-0 text-[#304674] dark:text-blue-300" />
                     <span className="truncate font-medium">{selectedLabel}</span>
-                </span>
-                <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+                </span>}
+                <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180 text-[#304674] dark:text-blue-300" : ""}`} />
             </button>
 
             {open && position && createPortal(
                 <div
                     ref={panelRef}
-                    className="fixed z-[10020] flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                    className={`fixed z-[10020] flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white ${unified ? "shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-slate-600 dark:bg-slate-800 [&_[role=option]:focus-visible]:outline-none [&_[role=option]:focus-visible]:ring-2 [&_[role=option]:focus-visible]:ring-inset [&_[role=option]:focus-visible]:ring-[#304674]/40 dark:[&_[role=option]:focus-visible]:ring-blue-300/50" : "shadow-2xl dark:border-slate-700 dark:bg-slate-900"}`}
                     style={{
                         left: position.left,
                         width: position.width,
@@ -137,6 +149,7 @@ export default function SupplierSelect({
                         maxHeight: position.maxHeight,
                     }}
                     role="listbox"
+                    aria-label={ariaLabel}
                 >
                     <div className="border-b border-slate-100 p-2 dark:border-slate-800">
                         <div className="flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-slate-500 ring-1 ring-inset ring-slate-200 focus-within:ring-[#304674] dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
@@ -214,7 +227,7 @@ export default function SupplierSelect({
                         </div>
                     )}
                 </div>,
-                document.body,
+                modalPortalTarget || document.body,
             )}
         </div>
     );

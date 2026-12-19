@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, LoaderCircle, ShieldCheck } from "lucide-react";
+import { navigate } from "../../navigation";
+import FinesheetLogo from "../../components/FinesheetLogo";
 
 const fieldClass = "w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-[#304674] focus:ring-2 focus:ring-[#304674]/15 disabled:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-white";
 
 export default function PasswordRecovery({ reset = false }) {
-    const [credentials] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] || window.location.search));
+    const [credentials] = useState(() => new URLSearchParams(window.location.search));
     const [email, setEmail] = useState(reset ? credentials.get("email") || "" : "");
     const [password, setPassword] = useState("");
     const [confirmation, setConfirmation] = useState("");
@@ -40,7 +42,7 @@ export default function PasswordRecovery({ reset = false }) {
                 setDone(true);
                 setPassword("");
                 setConfirmation("");
-                window.history.replaceState(null, "", "/#/reset-password");
+                navigate("/reset-password", { replace: true });
             } else {
                 setCooldown(60);
             }
@@ -60,7 +62,9 @@ export default function PasswordRecovery({ reset = false }) {
     return (
         <main className="flex min-h-screen items-center justify-center bg-[#f7f9fc] px-4 py-8 dark:bg-slate-950">
             <div className="w-full max-w-md">
-                <a href="/" className="mb-8 block text-center text-3xl font-semibold text-slate-900 dark:text-white"><span className="font-normal">fine</span>sheet</a>
+                <a href="/" className="mx-auto mb-8 block w-fit">
+                    <FinesheetLogo className="w-36" />
+                </a>
                 <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-700 dark:bg-slate-800">
                     <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-[#304674]/10 text-[#304674] dark:bg-blue-400/10 dark:text-blue-300"><ShieldCheck size={24} /></div>
                     <h1 className="text-xl font-bold text-slate-900 dark:text-white">{done ? "Password berhasil diubah" : reset ? "Atur ulang password" : "Lupa password?"}</h1>
@@ -92,8 +96,8 @@ export default function PasswordRecovery({ reset = false }) {
                         <button type="submit" disabled={busy || cooldown > 0} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#25365a] disabled:cursor-not-allowed disabled:opacity-60">{busy && <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" />}{busy ? "Memproses..." : reset ? "Simpan password baru" : cooldown > 0 ? `Kirim ulang dalam ${cooldown} detik` : "Kirim tautan reset"}</button>
                     </form>}
 
-                    {!done && reset && <a href="#/forgot-password" className="mt-5 block text-center text-sm font-semibold text-[#304674] hover:underline dark:text-blue-300">Minta tautan baru</a>}
-                    <a href="#/login" className="mt-6 flex items-center justify-center gap-2 text-sm font-medium text-slate-600 hover:text-[#304674] dark:text-slate-300"><ArrowLeft size={16} />{done ? "Masuk ke Finesheet" : "Kembali ke login"}</a>
+                    {!done && reset && <a href="/forgot-password" className="mt-5 block text-center text-sm font-semibold text-[#304674] hover:underline dark:text-blue-300">Minta tautan baru</a>}
+                    <a href="/login" className="mt-6 flex items-center justify-center gap-2 text-sm font-medium text-slate-600 hover:text-[#304674] dark:text-slate-300"><ArrowLeft size={16} />{done ? "Masuk ke Finesheet" : "Kembali ke login"}</a>
                 </section>
                 <p className="mt-6 text-center text-xs text-slate-400">Finesheet Security</p>
             </div>

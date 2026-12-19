@@ -4,9 +4,11 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
-import { BellRing, Store, Trash2, X } from "lucide-react";
-import { PUBLIC_DOCUMENT_ROUTES, PUBLIC_ROUTES } from "./publicSite";
+import { BellRing, Store, Trash2, TriangleAlert, X } from "lucide-react";
+import { PUBLIC_ROUTES } from "./publicSite";
 import { AccessProvider, PAGE_PERMISSIONS, useAccess } from "./contexts/AccessContext";
+import { navigate, startNavigation, useLocation } from "./navigation";
+import { LanguageProvider, useLanguage } from "./localization/LanguageContext";
 import AppLayout from "../views/components/layouts/AppLayout";
 
 // Global axios config for handling 401 Unauthorized
@@ -14,9 +16,8 @@ axios.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response && error.response.status === 401) {
-            const currentRoute = (window.location.hash.slice(1) || '/').split('?')[0];
-            if (!PUBLIC_ROUTES.includes(currentRoute)) {
-                window.location.hash = '#/login';
+            if (!PUBLIC_ROUTES.includes(window.location.pathname)) {
+                navigate('/login', { replace: true });
             }
         }
         return Promise.reject(error);
@@ -33,7 +34,6 @@ const ProfitTracker = lazy(() => import('./pages/ProfitTracker'));
 const PayableRekap = lazy(() => import('./pages/PayableRekap'));
 const BalanceSheet = lazy(() => import('./pages/BalanceSheet'));
 const Cashflow = lazy(() => import('./pages/Cashflow'));
-const MeetCreators = lazy(() => import('./pages/MeetCreators'));
 const Profile = lazy(() => import('./pages/Profile'));
 const OrderDetail = lazy(() => import('./pages/OrderDetail'));
 const MasterProductDetail = lazy(() => import('./pages/MasterProductDetail'));
@@ -62,7 +62,6 @@ const routes = {
     '/payable': PayableRekap,
     '/balance-sheet': BalanceSheet,
     '/cashflow': Cashflow,
-    '/meet-the-creators': MeetCreators,
     '/profile': Profile,
     '/team-access': TeamAccess,
     '/fulfillment-settings': FulfillmentSettings,
@@ -75,7 +74,16 @@ const routes = {
     '/tiktok-ads-integration': TiktokAdsIntegration,
 };
 
+const orderDetailPath = /^\/orders\/(\d+)$/;
+const stockVariantPath = /^\/products\/master\/(\d+)\/stock\/(\d+)$/;
+const masterProductPath = /^\/products\/master\/(\d+)$/;
+
+function isPage(path) {
+    return Object.hasOwn(routes, path) || orderDetailPath.test(path) || stockVariantPath.test(path) || masterProductPath.test(path);
+}
+
 function GlobalBanner() {
+    const { text: { storeWarning } } = useLanguage();
     const [disconnectedStores, setDisconnectedStores] = useState(false);
     const [visible, setVisible] = useState(true);
 
@@ -94,40 +102,38 @@ function GlobalBanner() {
     if (!disconnectedStores || !visible) return null;
 
     return (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-2xl animate-fade-in-down">
-            <div className="bg-rose-500 text-white px-4 py-3 rounded-2xl shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex-1 flex items-center gap-3 w-full">
-                    <div className="bg-rose-600/50 p-2 rounded-xl flex-shrink-0">
-                        <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                        </svg>
+        <div className="fixed inset-x-4 top-4 z-[9999] mx-auto max-w-2xl motion-safe:animate-[storeBannerEnter_0.3s_ease-out]">
+            <div className="flex flex-col gap-3 rounded-xl border border-[#e7dccb] border-l-4 border-l-[#b28d60] bg-[#f8f4ec] px-3 py-3 shadow-md sm:flex-row sm:items-center sm:justify-between sm:px-4 dark:border-[#5b4b3b] dark:border-l-[#b28d60] dark:bg-[#39332b]">
+                <div className="flex min-w-0 items-start gap-2.5" role="alert">
+                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#f0e8da] text-[#805a32] dark:bg-[#504233] dark:text-[#efc891]">
+                        <TriangleAlert size={17} />
+                    </span>
+                    <div>
+                        <p className="text-sm font-bold text-[#604d37] dark:text-[#f2e6d3]">{storeWarning.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#6d5944] dark:text-[#ddcbb5]">{storeWarning.detail}</p>
                     </div>
-                    <p className="font-medium text-sm leading-snug">
-                        Koneksi ke salah satu toko Anda terputus. Harap lakukan otorisasi ulang agar sinkronisasi dapat berjalan lancar.
-                    </p>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto justify-end">
-                    <button 
+                <div className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0">
+                    <button
+                        type="button"
                         onClick={() => setVisible(false)}
-                        className="text-white hover:bg-rose-600 px-3 py-2 rounded-xl text-sm font-medium transition-colors"
+                        className="rounded-lg px-3 py-2 text-sm font-semibold text-[#604d37] transition-colors hover:bg-[#f0e8da] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b28d60] dark:text-[#f2e6d3] dark:hover:bg-[#504233]"
                     >
-                        Nanti Saja
+                        {storeWarning.later}
                     </button>
-                    <button 
-                        onClick={() => { setVisible(false); window.location.hash = '#/stores'; }}
-                        className="bg-white text-rose-600 px-4 py-2 rounded-xl text-sm font-bold shadow-sm hover:bg-rose-50 transition-colors"
+                    <button
+                        type="button"
+                        onClick={() => { setVisible(false); navigate('/stores'); }}
+                        className="rounded-lg bg-[#304674] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#25395f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8f4ec] dark:bg-[#395585] dark:hover:bg-[#45608e] dark:focus-visible:ring-offset-[#39332b]"
                     >
-                        Otorisasi Sekarang
+                        {storeWarning.reconnect}
                     </button>
                 </div>
             </div>
             <style>{`
-                @keyframes fadeInDown {
-                    from { opacity: 0; transform: translate(-50%, -20px); }
-                    to { opacity: 1; transform: translate(-50%, 0); }
-                }
-                .animate-fade-in-down {
-                    animation: fadeInDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                @keyframes storeBannerEnter {
+                    from { opacity: 0; transform: translateY(-8px); }
+                    to { opacity: 1; transform: translateY(0); }
                 }
             `}</style>
         </div>
@@ -144,58 +150,6 @@ function PageLoader() {
             </div>
         </div>
     );
-}
-
-// Simple hash router hook
-function useHashRouter() {
-    const routeFromLocation = () => {
-        const rawHash = window.location.hash.slice(1);
-        if (rawHash) {
-            return rawHash.split('?')[0] || '/';
-        }
-
-        const pathname = window.location.pathname || '/';
-        return pathname.split('?')[0] || '/';
-    };
-
-    const [hash, setHash] = useState(() => {
-        let currentHash = window.location.hash.slice(1);
-        if (!currentHash && window.location.pathname && window.location.pathname !== '/') {
-            currentHash = window.location.pathname + window.location.search;
-            const currentPath = currentHash.split('?')[0];
-
-            // Keep review-facing public documents on clean, shareable URLs.
-            if (!PUBLIC_DOCUMENT_ROUTES.includes(currentPath)) {
-                window.history.replaceState(null, '', '/#' + currentHash);
-            }
-        }
-        return (currentHash || '/').split('?')[0] || '/';
-    });
-
-    useEffect(() => {
-        const handleHashChange = () => {
-            setHash(routeFromLocation());
-        };
-        window.addEventListener('hashchange', handleHashChange);
-        window.addEventListener('popstate', handleHashChange);
-
-        // Set initial hash to root if none
-        if (!window.location.hash && window.location.pathname === '/') {
-            window.location.replace('#/');
-        }
-
-        return () => {
-            window.removeEventListener('hashchange', handleHashChange);
-            window.removeEventListener('popstate', handleHashChange);
-        };
-    }, []);
-
-    return hash;
-}
-
-// Export navigate helper for use in other components
-export function navigate(path) {
-    window.location.hash = '#' + path;
 }
 
 import { Toaster, toast } from 'react-hot-toast';
@@ -327,7 +281,7 @@ function OrderNotificationCenter() {
         });
 
         dismiss(notification.order_sn);
-        window.location.hash = `#/orders?${params.toString()}`;
+        navigate(`/orders?${params.toString()}`);
     };
 
     if (notifications.length === 0) return null;
@@ -482,7 +436,7 @@ function AccessDenied({ permission, homeRoute }) {
                         Profil aktif tidak memiliki izin untuk membuka halaman ini.
                     </p>
                     <p className="mt-3 text-xs font-medium text-slate-400">{permission}</p>
-                    <button type="button" onClick={() => { window.location.hash = `#${homeRoute}`; }} className="mt-6 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white">
+                    <button type="button" onClick={() => navigate(homeRoute)} className="mt-6 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white">
                         Buka halaman utama operator
                     </button>
                 </div>
@@ -492,9 +446,15 @@ function AccessDenied({ permission, homeRoute }) {
 }
 
 function App() {
-    const currentRoute = useHashRouter();
+    const location = useLocation();
+    const currentRoute = location.split(/[?#]/)[0];
     const isPublicRoute = PUBLIC_ROUTES.includes(currentRoute);
     const access = useAccess();
+    const { language } = useLanguage();
+
+    useEffect(() => {
+        document.documentElement.lang = isPublicRoute ? "id" : language;
+    }, [isPublicRoute, language]);
 
     useEffect(() => {
         console.log('App Mounted');
@@ -510,17 +470,17 @@ function App() {
 
     let PageComponent = routes[currentRoute];
     let routeParams = {};
+    const stockManagementMatch = currentRoute.match(stockVariantPath);
 
     // Dynamic routing fallback if no exact match
     if (!PageComponent) {
         // e.g. /orders/123
-        const orderMatch = currentRoute.match(/^\/orders\/(\d+)$/);
+        const orderMatch = currentRoute.match(orderDetailPath);
         if (orderMatch) {
             PageComponent = OrderDetail;
             routeParams = { id: orderMatch[1] };
         }
 
-        const stockManagementMatch = currentRoute.match(/^\/products\/master\/(\d+)\/stock\/(\d+)$/);
         if (stockManagementMatch) {
             PageComponent = StockManagement;
             routeParams = {
@@ -529,27 +489,31 @@ function App() {
             };
         }
 
-        const masterProductMatch = currentRoute.match(/^\/products\/master\/(\d+)$/);
+        const masterProductMatch = currentRoute.match(masterProductPath);
         if (masterProductMatch) {
             PageComponent = MasterProductDetail;
             routeParams = { id: masterProductMatch[1] };
         }
     }
 
-    const baseRoute = currentRoute.startsWith('/orders/')
-        ? '/orders'
-        : currentRoute.startsWith('/products/master/')
-            ? '/products'
-            : currentRoute;
-    const requiredPermission = PAGE_PERMISSIONS[baseRoute];
+    const baseRoute = stockManagementMatch
+        ? '/stock-management'
+        : currentRoute.startsWith('/orders/')
+            ? '/orders'
+            : currentRoute.startsWith('/products/master/')
+                ? '/products'
+                : currentRoute;
+    const requiredPermission = stockManagementMatch ? 'stock.skus.view' : PAGE_PERMISSIONS[baseRoute];
     const ownerOnlyRoute = ["/profile", "/team-access"].includes(baseRoute);
     const deniedByPermission = !isPublicRoute && !access.loading && requiredPermission && !access.can(requiredPermission);
 
     useEffect(() => {
-        if (currentRoute === "/dashboard" && deniedByPermission && access.homeRoute !== "/dashboard") {
-            window.location.hash = `#${access.homeRoute}`;
+        if (!PageComponent) {
+            navigate('/', { replace: true });
+        } else if (currentRoute === "/dashboard" && deniedByPermission && access.homeRoute !== "/dashboard") {
+            navigate(access.homeRoute, { replace: true });
         }
-    }, [access.homeRoute, currentRoute, deniedByPermission]);
+    }, [access.homeRoute, currentRoute, deniedByPermission, PageComponent]);
 
     if (!isPublicRoute && !access.loading && ownerOnlyRoute && !access.is_owner_mode) {
         return <AccessDenied permission="Owner" homeRoute={access.homeRoute} />;
@@ -559,8 +523,6 @@ function App() {
     }
 
     if (!PageComponent) {
-        // Default to landing page if route not found
-        window.location.hash = '#/';
         return <PageLoader />;
     }
 
@@ -568,9 +530,9 @@ function App() {
         <ErrorBoundary>
             {!isPublicRoute && <GlobalBanner />}
             {!isPublicRoute && <OrderNotificationCenter />}
-            <Toaster />
+            <Toaster containerStyle={{ zIndex: 10030 }} />
             <Suspense fallback={<PageLoader />}>
-                <PageComponent routeParams={routeParams} />
+                <PageComponent key={PageComponent === StockManagement ? location : currentRoute} routeParams={routeParams} />
             </Suspense>
         </ErrorBoundary>
     );
@@ -588,13 +550,22 @@ const queryClient = new QueryClient({
 const container = document.getElementById("app");
 if (container) {
     if (!window.__finesheet_root) {
+        startNavigation(isPage);
         window.__finesheet_root = ReactDOM.createRoot(container);
     }
     window.__finesheet_root.render(
         <QueryClientProvider client={queryClient}>
-            <AccessProvider>
-                <App />
-            </AccessProvider>
+            <LanguageProvider>
+                <AccessProvider>
+                    <App />
+                </AccessProvider>
+            </LanguageProvider>
         </QueryClientProvider>
     );
+}
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.warn("Gagal mengaktifkan halaman offline Finesheet.", error);
+    });
 }

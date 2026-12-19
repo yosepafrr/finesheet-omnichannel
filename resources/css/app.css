@@ -101,17 +101,22 @@
 }
 
 @layer components {
-    .finesheet-app :where(button, a, [role="button"], input, select, textarea) {
+    .finesheet-app {
+        height: 100vh;
+        height: 100dvh;
+    }
+
+    :is(.finesheet-app, .finesheet-modal) :where(button, a, [role="button"], input, select, textarea) {
         transition-property: color, background-color, border-color, opacity, box-shadow, transform;
         transition-duration: 160ms;
         transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .finesheet-app :where(button, [role="button"]):not(:disabled):active {
+    :is(.finesheet-app, .finesheet-modal) :where(button, [role="button"]):not(:disabled):active {
         transform: translateY(1px) scale(0.985);
     }
 
-    .finesheet-app :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    :is(.finesheet-app, .finesheet-modal) :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
         border-radius: 0.5rem;
         border-color: rgb(203 213 225);
         background-color: rgb(255 255 255);
@@ -119,33 +124,33 @@
         box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
     }
 
-    .dark .finesheet-app :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    .dark :is(.finesheet-app, .finesheet-modal) :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
         border-color: rgb(71 85 105);
         background-color: rgb(15 23 42);
         color: rgb(241 245 249);
     }
 
-    .finesheet-app :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):focus {
+    :is(.finesheet-app, .finesheet-modal) :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):focus {
         border-color: #304674;
         outline: none;
         box-shadow: 0 0 0 3px rgb(48 70 116 / 0.12), 0 1px 2px rgb(15 23 42 / 0.04);
     }
 
-    .finesheet-app :where(input, textarea)::placeholder {
+    :is(.finesheet-app, .finesheet-modal) :where(input, textarea)::placeholder {
         color: rgb(148 163 184);
         opacity: 1;
     }
 
-    .finesheet-app :where(input[type="checkbox"], input[type="radio"]) {
+    :is(.finesheet-app, .finesheet-modal) :where(input[type="checkbox"], input[type="radio"]) {
         cursor: pointer;
         accent-color: #304674;
     }
 
-    .finesheet-app :where(input, select, textarea, button):disabled {
+    :is(.finesheet-app, .finesheet-modal) :where(input, select, textarea, button):disabled {
         cursor: not-allowed;
     }
 
-    .finesheet-app :where(tbody tr) {
+    :is(.finesheet-app, .finesheet-modal) :where(tbody tr) {
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -239,9 +244,9 @@
 .finesheet-page > *:nth-child(n+5) { animation-delay: 96ms; }
 
 @media (prefers-reduced-motion: reduce) {
-    .finesheet-app *,
-    .finesheet-app *::before,
-    .finesheet-app *::after {
+    :is(.finesheet-app, .finesheet-modal) *,
+    :is(.finesheet-app, .finesheet-modal) *::before,
+    :is(.finesheet-app, .finesheet-modal) *::after {
         scroll-behavior: auto !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;

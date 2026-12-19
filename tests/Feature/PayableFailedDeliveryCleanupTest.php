@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\OrderPackage;
+use App\Models\OrderProduct;
 use App\Models\OrderReturn;
 use App\Models\PayableEvent;
 use App\Models\PayablePeriod;
+use App\Models\Product;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Models\SupplierProductMapping;
 use App\Models\User;
 use App\Services\PayableService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +28,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'Tiktokshop',
             'store_name' => 'Test Store',
+            'shopee_shop_id' => 'SHOP-1',
             'platform_shop_id' => 'SHOP-1',
         ]);
         $supplier = Supplier::create([
@@ -89,6 +93,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'Shopee',
             'store_name' => 'Shopee Store',
+            'shopee_shop_id' => 'SHOPEE-1',
             'platform_shop_id' => 'SHOPEE-1',
         ]);
         $supplier = Supplier::create([
@@ -146,6 +151,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'Tiktokshop',
             'store_name' => 'TikTok Store',
+            'shopee_shop_id' => 'TIKTOK-FAILED-RETURN',
             'platform_shop_id' => 'TIKTOK-FAILED-RETURN',
         ]);
         $supplier = Supplier::create([
@@ -168,6 +174,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
             'order_time' => now()->subDays(4),
         ]));
         $failedAt = now()->subDays(2)->startOfMinute();
+        $this->addSupplierOrderItem($order, $supplier);
 
         OrderPackage::withoutEvents(fn () => OrderPackage::create([
             'order_id' => $order->id,
@@ -264,6 +271,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
     public function test_completed_return_request_remains_in_payable_history(): void
     {
         [$order, $supplier, $period] = $this->createPayableOrderContext('Shopee', 'COMPLETED-RETURN');
+        $this->addSupplierOrderItem($order, $supplier);
         OrderReturn::withoutEvents(fn () => OrderReturn::create([
             'order_id' => $order->id,
             'platform' => 'Shopee',
@@ -289,6 +297,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
     public function test_cancelling_one_request_keeps_another_completed_return(): void
     {
         [$order, $supplier, $period] = $this->createPayableOrderContext('Shopee', 'MULTIPLE-RETURNS');
+        $this->addSupplierOrderItem($order, $supplier);
         OrderReturn::withoutEvents(fn () => OrderReturn::create([
             'order_id' => $order->id,
             'platform' => 'Shopee',
@@ -353,6 +362,7 @@ class PayableFailedDeliveryCleanupTest extends TestCase
             'user_id' => $user->id,
             'platform' => $platform,
             'store_name' => $platform.' Store',
+            'shopee_shop_id' => $platform.'-'.$orderSn,
             'platform_shop_id' => $platform.'-'.$orderSn,
         ]);
         $supplier = Supplier::create([
@@ -376,6 +386,33 @@ class PayableFailedDeliveryCleanupTest extends TestCase
         ]));
 
         return [$order, $supplier, $period];
+    }
+
+    private function addSupplierOrderItem(Order $order, Supplier $supplier): void
+    {
+        $product = new Product([
+            'store_id' => $order->store_id,
+            'platform' => $order->platform,
+            'product_id' => $order->id,
+            'product_name' => 'Supplier Product',
+        ]);
+        $product->hpp = 10000;
+        $product->save();
+
+        SupplierProductMapping::create([
+            'user_id' => $supplier->user_id,
+            'supplier_id' => $supplier->id,
+            'product_id' => $product->id,
+            'platform_product_id' => $product->product_id,
+        ]);
+
+        OrderProduct::withoutEvents(fn () => OrderProduct::create([
+            'order_id' => $order->id,
+            'product_id' => $product->product_id,
+            'product_name' => $product->product_name,
+            'quantity_purchased' => 1,
+            'price' => 30000,
+        ]));
     }
 
     private function createPayableEvent(

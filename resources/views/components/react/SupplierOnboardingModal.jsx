@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import {
     Building2,
     Users,
@@ -234,18 +235,11 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-            {/* Backdrop */}
+        <ModalOverlay onBackdropClick={onClose}>
             <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-slate-900/60 backdrop-blur-md"
-                onClick={onClose}
-            />
-
-            {/* Modal Dialog */}
-            <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="supplier-onboarding-title"
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -260,7 +254,7 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                             <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                            <h2 className="text-base font-bold text-slate-800 dark:text-white">
+                            <h2 id="supplier-onboarding-title" className="text-base font-bold text-slate-800 dark:text-white">
                                 {step === 'DECISION' && "Konfigurasi Supplier Bisnis"}
                                 {step === 'INPUT_SUPPLIERS' && "Daftarkan Supplier"}
                                 {step === 'MAP_PRODUCTS' && "Petakan Produk ke Supplier"}
@@ -680,6 +674,6 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                     )}
                 </div>
             </motion.div>
-        </div>
+        </ModalOverlay>
     );
 }

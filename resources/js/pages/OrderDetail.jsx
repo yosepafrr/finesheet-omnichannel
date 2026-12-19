@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import AppLayout from "../../views/components/layouts/AppLayout";
 import { useAccess } from "@/contexts/AccessContext";
+import { navigate } from "@/navigation";
 
 function formatRp(n) {
     return "Rp " + Number(n || 0).toLocaleString("id-ID");
@@ -229,7 +230,7 @@ export default function OrderDetail({ routeParams }) {
             <AppLayout>
                 <div className="text-center py-20">
                     <p className="text-xl text-gray-500">Order not found</p>
-                    <a href="#/orders" className="text-blue-500 hover:underline mt-4 inline-block">Back to Orders</a>
+                    <a href="/orders" className="text-blue-500 hover:underline mt-4 inline-block">Back to Orders</a>
                 </div>
             </AppLayout>
         );
@@ -274,7 +275,7 @@ export default function OrderDetail({ routeParams }) {
                                         if (window.history.length > 1) {
                                             window.history.back();
                                         } else {
-                                            window.location.hash = "#/orders";
+                                            navigate("/orders");
                                         }
                                     }}
                                     className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 transition-colors cursor-pointer flex items-center justify-center"

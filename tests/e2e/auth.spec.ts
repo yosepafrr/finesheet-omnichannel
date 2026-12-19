@@ -10,7 +10,7 @@ test.describe('Authentication & Authorization', () => {
     const page = await context.newPage();
     
     // Visit orders
-    await page.goto('/#/orders');
+    await page.goto('/orders');
     await expect(page.getByRole('button', { name: 'Semua', exact: true })).toBeVisible();
     
     await page.getByRole('button', { name: 'Semua', exact: true }).click();
@@ -29,7 +29,7 @@ test.describe('Authentication & Authorization', () => {
     const page = await context.newPage();
     
     // Visit orders
-    await page.goto('/#/orders');
+    await page.goto('/orders');
     await expect(page.getByRole('button', { name: 'Semua', exact: true })).toBeVisible();
     
     await page.getByRole('button', { name: 'Semua', exact: true }).click();

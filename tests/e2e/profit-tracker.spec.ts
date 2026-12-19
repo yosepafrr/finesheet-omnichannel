@@ -5,7 +5,7 @@ test.use({ storageState: 'playwright/.auth/userA.json' });
 test.describe('Profit Tracker & Escrow Filters', () => {
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/#/profit-tracker');
+    await page.goto('/profit-tracker');
     await page.waitForTimeout(1000); // Wait for initial loads
   });
 
@@ -37,7 +37,7 @@ test.describe('Profit Tracker & Escrow Filters', () => {
   });
 
   test('Analytics presets and styled date picker are available', async ({ page }) => {
-    const periodFilter = page.getByRole('button', { name: 'Rentang: 3 Hari' });
+    const periodFilter = page.getByRole('combobox', { name: 'Rentang', exact: true });
     await expect(periodFilter).toBeVisible();
     await periodFilter.click();
     await expect(page.getByRole('option', { name: '7 Hari' })).toBeVisible();
@@ -65,7 +65,7 @@ test.describe('Profit Tracker & Escrow Filters', () => {
 
     const analyticsSection = page.locator('#tour-profit-analytics');
     const previousTable = analyticsSection.locator('table');
-    const periodFilter = analyticsSection.getByRole('button', { name: 'Rentang: 3 Hari' });
+    const periodFilter = analyticsSection.getByRole('combobox', { name: 'Rentang', exact: true });
 
     await expect(previousTable).toBeVisible();
     await periodFilter.click();
@@ -95,10 +95,10 @@ test.describe('Profit Tracker & Escrow Filters', () => {
 
   test('Store filter is scoped to the analytics section', async ({ page }) => {
     const analyticsSection = page.locator('#tour-profit-analytics');
-    const storeFilter = analyticsSection.getByRole('button', { name: 'Toko: Semua Toko' });
+    const storeFilter = analyticsSection.getByRole('combobox', { name: 'Toko', exact: true });
 
     await expect(storeFilter).toBeVisible();
-    await expect(page.locator('body > *').getByRole('button', { name: 'Toko: Semua Toko' })).toHaveCount(1);
+    await expect(page.locator('body > *').getByRole('combobox', { name: 'Toko', exact: true })).toHaveCount(1);
     await storeFilter.click();
     await expect(page.getByRole('option', { name: 'Semua Toko' })).toBeVisible();
   });

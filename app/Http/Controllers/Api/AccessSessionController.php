@@ -20,12 +20,13 @@ class AccessSessionController extends Controller
 
         return response()->json([
             'is_owner_mode' => $profile === null,
+            'display_name' => $profile === null ? $request->user()->name : null,
             'active_profile' => $profile,
-            'permissions' => $profile?->permissions ?? $access->allowedPermissions(),
+            'permissions' => $profile ? $access->effectivePermissions($profile) : $access->allowedPermissions(),
             'available_profiles' => $profile === null
                 ? $request->user()->accessProfiles()->where('is_active', true)->orderBy('name')->get()
                 : [],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function switchProfile(Request $request, AccessControlService $access): JsonResponse

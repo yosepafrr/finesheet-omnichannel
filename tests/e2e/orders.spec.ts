@@ -13,7 +13,7 @@ test.describe('Order Management', () => {
       }
     });
     
-    await page.goto('/#/orders');
+    await page.goto('/orders');
     // Click "Semua" filter tab to show completed orders
     await page.getByRole('button', { name: 'Semua', exact: true }).click();
     // Wait for the orders table to load
@@ -97,7 +97,7 @@ test.describe('Order Management', () => {
     const detailPage = newPage ?? page;
 
     if (!newPage) {
-      await page.waitForURL(/#\/orders\/\d+/);
+      await page.waitForURL(/\/orders\/\d+/);
     }
 
     // Check if order detail opens in the new tab

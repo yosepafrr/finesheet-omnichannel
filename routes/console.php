@@ -8,6 +8,9 @@ use App\Jobs\SyncTiktokOrderJob;
 use App\Jobs\SyncTiktokProductJob;
 use App\Jobs\SyncTiktokUnsettledJob;
 use App\Models\Store;
+use App\Models\StockProfile;
+use App\Models\User;
+use App\Services\StockProfileDashboard;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +18,14 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('stock:snapshot {--user_id= : Batasi ke satu owner}', function (StockProfileDashboard $dashboard) {
+    User::query()->whereIn('id', StockProfile::query()->select('user_id'))
+        ->when($this->option('user_id'), fn ($query, $id) => $query->whereKey($id))
+        ->eachById(fn (User $user) => $dashboard->capture($user));
+})->purpose('Simpan nilai stok dan estimasi escrow per profil untuk hari ini');
+
+Schedule::command('stock:snapshot')->dailyAt('23:55')->timezone(config('app.timezone'))->withoutOverlapping();
 
 Schedule::call(function () {
     \App\Models\ShopeeBoostSetting::where('enabled', true)

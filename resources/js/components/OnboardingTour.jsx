@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight, HelpCircle } from "lucide-react";
+import { useLanguage } from "@/localization/LanguageContext";
 
 const VIEWPORT_PADDING = 16;
 const TARGET_GAP = 16;
@@ -49,6 +50,7 @@ export default function OnboardingTour({
     onFinish,
     onStart,
 }) {
+    const { text: { common } } = useLanguage();
     const [targetRect, setTargetRect] = useState(null);
     const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
     const tooltipRef = useRef(null);
@@ -350,7 +352,7 @@ export default function OnboardingTour({
                                 <button
                                     onClick={onSkip}
                                     className="w-7 h-7 rounded-full flex items-center justify-center transition-colors hover:bg-slate-100"
-                                    title="Skip tour"
+                                    title={common.skipTour}
                                 >
                                     <X className="w-4 h-4 text-slate-400" />
                                 </button>
@@ -391,11 +393,12 @@ export default function OnboardingTour({
                                         className="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
                                         style={{ color: "#94a3b8" }}
                                     >
-                                        Skip
+                                        {common.skipTour}
                                     </button>
                                     {!isFirst && (
                                         <button
                                             onClick={onPrev}
+                                            aria-label={common.back}
                                             className="p-1.5 rounded-lg border transition-colors hover:bg-slate-50"
                                             style={{ borderColor: "rgba(58,84,176,0.25)", color: "#3a54b0" }}
                                         >
@@ -407,7 +410,7 @@ export default function OnboardingTour({
                                         className="px-4 py-1.5 text-xs font-bold text-white rounded-lg transition-all hover:opacity-90"
                                         style={{ background: "#3a54b0" }}
                                     >
-                                        {isLast ? "Selesai" : "Lanjut"}
+                                        {isLast ? common.done : common.next}
                                         {!isLast && <ChevronRight className="w-3.5 h-3.5 inline ml-0.5 -mr-0.5" />}
                                     </button>
                                 </div>
@@ -427,7 +430,7 @@ export default function OnboardingTour({
                         exit={{ opacity: 0, scale: 0.8 }}
                         transition={{ duration: 0.2, delay: 1 }}
                         onClick={onStart}
-                        title="Lihat panduan"
+                        title={common.viewTour}
                         className="fixed z-[8000] bottom-6 right-6 w-11 h-11 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-110 active:scale-95"
                         style={{
                             background: "#3a54b0",

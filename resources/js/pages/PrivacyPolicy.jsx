@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
             <PolicySection title="1. Tentang kebijakan ini">
                 <p>
                     Kebijakan Privasi ini berlaku ketika Anda menggunakan situs, aplikasi, dan integrasi
-                    Finesheet. Finesheet dikelola oleh {PUBLIC_SITE.operatorName} dan beroperasi dari {PUBLIC_SITE.country}.
+                    Finesheet. Layanan ini beroperasi dari {PUBLIC_SITE.country}.
                 </p>
             </PolicySection>
 

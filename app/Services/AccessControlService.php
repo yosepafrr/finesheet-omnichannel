@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AccessProfile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 
@@ -13,6 +14,8 @@ class AccessControlService
     public const REVOKED_SESSION_KEY = 'access_profile_revoked';
 
     public const DEVICE_COOKIE_KEY = 'finesheet_access_profile';
+
+    public const STOCK_TABS = ['stock.dashboard.view', 'stock.skus.view', 'stock.movements.view', 'stock.profiles.view'];
 
     private const DEVICE_COOKIE_MINUTES = 60 * 24 * 365 * 5;
 
@@ -72,8 +75,55 @@ class AccessControlService
     {
         $profile = $this->profile($request);
 
-        return ! $this->isRevoked($request)
-            && ($profile === null || in_array($permission, $profile->permissions ?? [], true));
+        if ($this->isRevoked($request)) {
+            return false;
+        }
+        if ($profile === null) {
+            return true;
+        }
+
+        $permissions = $this->effectivePermissions($profile);
+
+        return $permission === 'stock.view'
+            ? array_intersect(self::STOCK_TABS, $permissions) !== []
+            : in_array($permission, $permissions, true);
+    }
+
+    public function effectivePermissions(AccessProfile $profile): array
+    {
+        $permissions = $profile->permissions ?? [];
+        if ($profile->stock_scope === null && in_array('products.view', $permissions, true)) {
+            $permissions = [...$permissions, ...self::STOCK_TABS];
+            if (in_array('products.stock.manage', $permissions, true)) {
+                $permissions = [...$permissions, 'stock.profiles.assign', 'stock.profiles.manage'];
+            }
+        }
+
+        return array_values(array_unique($permissions));
+    }
+
+    public function stockProfileIds(Request $request): ?array
+    {
+        $ids = $this->profile($request)?->stock_scope['profile_ids'] ?? null;
+
+        return $ids === null ? null : array_map('intval', $ids);
+    }
+
+    public function assertStockProfileAllowed(?array $allowedIds, ?int $profileId): void
+    {
+        abort_unless($allowedIds === null || in_array($profileId ?? 0, $allowedIds, true), 403, 'Profil stok ini di luar cakupan operator.');
+    }
+
+    public function scopeStock(Builder $query, ?array $allowedIds): void
+    {
+        if ($allowedIds !== null) {
+            $query->where(function (Builder $query) use ($allowedIds) {
+                $query->whereIn('stock_profile_id', $allowedIds);
+                if (in_array(0, $allowedIds, true)) {
+                    $query->orWhereNull('stock_profile_id');
+                }
+            });
+        }
     }
 
     public function allowedPermissions(): array
@@ -114,6 +164,8 @@ class AccessControlService
             'products.supplier.manage' => 'products.view',
             'products.sync' => 'products.view',
             'products.boost.manage' => 'products.view',
+            'stock.profiles.assign' => 'stock.skus.view',
+            'stock.profiles.manage' => 'stock.profiles.view',
             'orders.process' => 'orders.view',
             'orders.ship' => 'orders.view',
             'orders.print' => 'orders.view',

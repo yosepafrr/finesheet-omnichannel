@@ -17,6 +17,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\ProfitController;
 use App\Http\Controllers\Api\SkuSyncController;
 use App\Http\Controllers\Api\StoreController;
+use App\Http\Controllers\Api\StockProfileController;
 use App\Http\Controllers\Api\ShopeeBoostController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ShopeeController;
@@ -38,7 +39,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
 
     Route::prefix('api')->group(function () {
         Route::get('/user', function (Request $request) {
-            return $request->user();
+            return response()->json(['id' => $request->user()->id]);
         });
         Route::get('/access/context', [AccessSessionController::class, 'context']);
         Route::post('/access/switch-profile', [AccessSessionController::class, 'switchProfile']);
@@ -70,6 +71,13 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
         Route::post('/master-products/convert-marketplace', [MasterProductController::class, 'convertMarketplace']);
         Route::get('/master-products/variants/selection', [MasterProductController::class, 'selection']);
         Route::get('/master-products/inventory', [MasterProductController::class, 'inventoryIndex']);
+        Route::get('/master-products/inventory/filters', [MasterProductController::class, 'filters'])->name('inventory.filters');
+        Route::get('/master-products/stock-profiles', [StockProfileController::class, 'index']);
+        Route::get('/master-products/stock-dashboard', [StockProfileController::class, 'dashboard']);
+        Route::get('/master-products/stock-dashboard/orders/{variantId}', [StockProfileController::class, 'orders'])->whereNumber('variantId');
+        Route::post('/master-products/stock-profiles', [StockProfileController::class, 'store']);
+        Route::put('/master-products/stock-profiles/assign', [StockProfileController::class, 'assign']);
+        Route::put('/master-products/stock-profiles/{profileId}', [StockProfileController::class, 'update'])->whereNumber('profileId');
         Route::put('/master-products/variants/bulk', [MasterProductController::class, 'bulkUpdateVariants']);
         Route::put('/master-products/variants/bulk/data', [MasterProductController::class, 'bulkUpdateData']);
         Route::delete('/master-products/variants/bulk', [MasterProductController::class, 'bulkDestroyVariants']);
@@ -220,5 +228,9 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
 Route::post('/webhook/shopee', [ShopeeWebhookController::class, 'handleWebhook']);
 Route::post('/webhook/tiktok', [TiktokWebhookController::class, 'handleWebhook']);
 
-// React SPA (catch-all for hash routing) - MUST BE AT THE BOTTOM
+// Hide the retired public profile and portrait before the SPA catch-all.
+Route::get('/meet-the-creators', static fn () => abort(404));
+Route::get('/images/yosep.jpg', static fn () => abort(404));
+
+// React SPA entry point for direct links and refreshes. Keep after server routes.
 Route::view('/{any?}', 'react')->where('any', '.*')->name('react');

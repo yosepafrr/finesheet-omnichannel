@@ -63,6 +63,14 @@ class SyncStockToMarketplaceJob implements ShouldQueue
             return;
         }
 
+        $variant = $member->group?->masterVariant;
+        if ($variant?->isDropship() || ($variant?->is_bundle && $variant->bundleComponents()
+            ->whereHas('componentVariant.stockProfile', fn ($query) => $query->where('kind', 'dropship'))->exists())) {
+            $member->update(['sync_status' => 'idle', 'last_sync_error' => null]);
+
+            return;
+        }
+
         $store = $member->store;
         $targetStock = (int) ($member->group?->master_stock ?? $this->stock);
 

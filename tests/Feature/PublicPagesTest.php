@@ -24,8 +24,23 @@ class PublicPagesTest extends TestCase
     {
         $this->get('/tiktok-ads-integration')
             ->assertOk()
-            ->assertSee('Finesheet | Platform Operasional E-commerce')
+            ->assertSee('<title>Finesheet</title>', false)
             ->assertSee('developer@finesheet.id')
-            ->assertSee('Yosep Adriana Fauzi R');
+            ->assertSee('"publisher"', false)
+            ->assertDontSee('"Person"', false);
+    }
+
+    public function test_creator_page_and_portrait_are_no_longer_public(): void
+    {
+        $this->get('/meet-the-creators')->assertNotFound();
+        $this->get('/images/yosep.jpg')->assertNotFound();
+        $this->assertFileDoesNotExist(public_path('images/yosep.jpg'));
+    }
+
+    public function test_clean_app_paths_serve_the_react_shell(): void
+    {
+        foreach (['/login', '/dashboard', '/orders/123', '/products/master/12', '/stock-management?product=12&variant=45', '/reset-password'] as $path) {
+            $this->get($path)->assertOk()->assertViewIs('react');
+        }
     }
 }

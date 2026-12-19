@@ -89,12 +89,14 @@ class DashboardService
         $orderTrend = collect($analytics['points'])->map(function (array $point) use ($ordersByDate, $timezone) {
             return [
                 'date' => Carbon::createFromFormat('Y-m-d', $point['key'], $timezone)->format('d M'),
+                'date_iso' => $point['key'],
                 'Total Pesanan' => $ordersByDate->get($point['key'], collect())->count(),
             ];
         })->values();
         $profitTrend = collect($analytics['points'])->map(function (array $point) use ($timezone) {
             return [
                 'date' => Carbon::createFromFormat('Y-m-d', $point['key'], $timezone)->format('d M'),
+                'date_iso' => $point['key'],
                 'profit_amount' => (float) $point['profit_amount'],
             ];
         })->values();

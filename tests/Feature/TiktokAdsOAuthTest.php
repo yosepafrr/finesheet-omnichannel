@@ -85,7 +85,7 @@ class TiktokAdsOAuthTest extends TestCase
                 'state' => $state,
             ]));
 
-        $response->assertRedirect('/#/profit-tracker');
+        $response->assertRedirect('/profit-tracker');
 
         $connection = TiktokAdsConnection::query()->where('user_id', $user->id)->firstOrFail();
         $this->assertSame('long-lived-advertiser-token', $connection->access_token);
@@ -123,7 +123,7 @@ class TiktokAdsOAuthTest extends TestCase
             ])
             ->get('/tiktok-ads/callback?auth_code=code&state=forged-state');
 
-        $response->assertRedirect('/#/profit-tracker');
+        $response->assertRedirect('/profit-tracker');
         $this->assertDatabaseCount('tiktok_ads_connections', 0);
         Http::assertNothingSent();
     }
@@ -169,7 +169,7 @@ class TiktokAdsOAuthTest extends TestCase
                     'auth_code' => $authorization['code'],
                     'state' => $authorization['state'],
                 ]))
-                ->assertRedirect('/#/profit-tracker');
+                ->assertRedirect('/profit-tracker');
         }
 
         $this->assertDatabaseCount('tiktok_ads_connections', 2);

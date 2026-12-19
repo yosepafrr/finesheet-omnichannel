@@ -15,6 +15,7 @@ class AccessProfile extends Model
         'name',
         'layout',
         'permissions',
+        'stock_scope',
         'is_active',
     ];
 
@@ -22,6 +23,7 @@ class AccessProfile extends Model
     {
         return [
             'permissions' => 'array',
+            'stock_scope' => 'array',
             'is_active' => 'boolean',
         ];
     }

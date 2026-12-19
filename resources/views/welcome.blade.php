@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=fnsht-round" sizes="16x16 32x32 48x48">
     <title>{{ config('app.name', 'Ramdani Konveksi') }}</title>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -23,10 +24,7 @@
     <div class="relative min-h-screen flex flex-col justify-center px-6 lg:px-8">
         
         <nav class="absolute top-0 left-0 right-0 p-6 flex justify-between items-center max-w-7xl mx-auto w-full">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center text-white font-bold text-xs">F</div>
-                <span class="font-bold text-gray-700 tracking-tight">Finesheet</span>
-            </div>
+            <x-application-logo class="w-28" />
             
             @if (Route::has('login'))
                 <div class="flex gap-4">

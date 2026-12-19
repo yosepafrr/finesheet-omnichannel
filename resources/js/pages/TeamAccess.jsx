@@ -12,6 +12,7 @@ const EMPTY_FORM = {
     preset: "order_operations",
     layout: "order_operations",
     permissions: [],
+    stockProfileIds: null,
     is_active: true,
 };
 
@@ -44,10 +45,55 @@ const LAYOUT_META = {
 };
 
 const getLayoutMeta = (layout) => LAYOUT_META[layout] || LAYOUT_META.custom;
+const stockPermissionDependencies = {
+    "stock.profiles.assign": "stock.skus.view",
+    "stock.profiles.manage": "stock.profiles.view",
+};
+
+function StockScopeFields({ profiles, selectedIds, onChange }) {
+    const allProducts = selectedIds === null;
+    const radio = "h-4 w-4 shrink-0 border-slate-300 text-[#304674] focus:ring-[#304674] dark:border-slate-500 dark:bg-slate-900 dark:checked:bg-[#395585]";
+    const option = "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-[#d5e0eb] bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-[#415774] dark:bg-slate-900/50 dark:text-slate-200";
+
+    return (
+        <fieldset aria-labelledby="stock-scope-title" className="mt-3 min-w-0 space-y-3 rounded-xl border border-[#d5e0eb] bg-[#eff4f8] p-3 sm:p-4 dark:border-[#344b63] dark:bg-[#263649]">
+            <p id="stock-scope-title" className="text-sm font-bold text-[#304674] dark:text-[#dbeaf8]">Cakupan profil stok</p>
+            <div className={`grid gap-2 ${profiles.length > 0 ? "sm:grid-cols-2" : ""}`}>
+                <label className={option}>
+                    <input type="radio" name="stock-scope" checked={allProducts} onChange={() => onChange(null)} className={radio} />
+                    Semua produk
+                </label>
+                {profiles.length > 0 && (
+                    <label className={option}>
+                        <input type="radio" name="stock-scope" checked={!allProducts} onChange={() => onChange([])} className={radio} />
+                        Profil tertentu
+                    </label>
+                )}
+            </div>
+            {profiles.length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-300">Pilihan profil akan tersedia setelah profil stok dibuat.</p>
+            ) : !allProducts && (
+                <div className="grid gap-x-4 gap-y-1 border-t border-[#d5e0eb] pt-2 sm:grid-cols-2 dark:border-[#415774]">
+                    {[...profiles, { id: 0, name: "Belum diklasifikasikan" }].map(({ id, name }) => (
+                        <label key={id} className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-[#e1eaf3] dark:text-slate-200 dark:hover:bg-[#2c3f54]">
+                            <input
+                                type="checkbox"
+                                checked={selectedIds.includes(id)}
+                                onChange={(event) => onChange(event.target.checked ? [...selectedIds, id] : selectedIds.filter((value) => value !== id))}
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#304674] focus:ring-[#304674] dark:border-slate-500 dark:bg-slate-900 dark:checked:bg-[#395585]"
+                            />
+                            <span className="min-w-0 break-words">{name}</span>
+                        </label>
+                    ))}
+                </div>
+            )}
+        </fieldset>
+    );
+}
 
 export default function TeamAccess() {
     const access = useAccess();
-    const [data, setData] = useState({ profiles: [], permissions: {}, presets: {}, activity: [] });
+    const [data, setData] = useState({ profiles: [], permissions: {}, presets: {}, activity: [], stock_profiles: [] });
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
     const [editingId, setEditingId] = useState(null);
@@ -72,6 +118,8 @@ export default function TeamAccess() {
         groups[permission.group] = [...(groups[permission.group] || []), { key, ...permission }];
         return groups;
     }, {}), [data.permissions]);
+    const stockProfiles = data.stock_profiles || [];
+    const hasStockAccess = form.permissions.some((key) => key.startsWith("stock."));
 
     const openCreate = () => {
         const preset = data.presets.order_operations;
@@ -87,6 +135,7 @@ export default function TeamAccess() {
             preset: "custom",
             layout: profile.layout,
             permissions: profile.permissions || [],
+            stockProfileIds: profile.stock_scope?.profile_ids ?? null,
             is_active: profile.is_active,
         });
         setModalOpen(true);
@@ -103,23 +152,28 @@ export default function TeamAccess() {
     };
 
     const togglePermission = (permission) => {
-        setForm((current) => ({
-            ...current,
-            preset: "custom",
-            permissions: current.permissions.includes(permission)
-                ? current.permissions.filter((item) => item !== permission)
-                : [...current.permissions, permission],
-        }));
+        setForm((current) => {
+            const dependency = stockPermissionDependencies[permission];
+            const permissions = current.permissions.includes(permission)
+                ? current.permissions.filter((item) => item !== permission && stockPermissionDependencies[item] !== permission)
+                : [...new Set([...current.permissions, permission, ...(dependency ? [dependency] : [])])];
+            return { ...current, preset: "custom", permissions };
+        });
     };
 
     const submit = async (event) => {
         event.preventDefault();
+        if (hasStockAccess && form.stockProfileIds?.length === 0) {
+            toast.error("Pilih minimal satu profil stok atau Semua produk.");
+            return;
+        }
         setSaving(true);
         try {
             const payload = {
                 name: form.name,
                 layout: form.layout,
                 permissions: form.permissions,
+                stock_scope: { profile_ids: form.stockProfileIds },
                 is_active: form.is_active,
             };
             if (editingId) await axios.put(`/api/access-profiles/${editingId}`, payload);
@@ -240,7 +294,31 @@ export default function TeamAccess() {
                                 <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">{form.permissions.length} izin</span>
                             </div>
                             <div className="mt-6 space-y-5">
-                                {Object.entries(permissionGroups).map(([group, permissions]) => <fieldset key={group}><legend className="text-xs font-bold uppercase text-slate-400">{group}</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{permissions.map((permission) => <label key={permission.key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-100 p-3 dark:border-slate-800"><input type="checkbox" checked={form.permissions.includes(permission.key)} onChange={() => togglePermission(permission.key)} className="mt-0.5 rounded border-slate-300 text-[#304674] focus:ring-[#304674]" /><span><span className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{permission.label}</span><span className="mt-0.5 block text-[10px] text-slate-400">{permission.key}</span></span></label>)}</div></fieldset>)}
+                                {Object.entries(permissionGroups).map(([group, permissions]) => (
+                                    <fieldset key={group} className="min-w-0">
+                                        <legend className="text-xs font-bold uppercase text-slate-400">{group}</legend>
+                                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                                            {permissions.map((permission) => (
+                                                <label key={permission.key} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-slate-100 p-3 dark:border-slate-800">
+                                                    <input type="checkbox" checked={form.permissions.includes(permission.key)} onChange={() => togglePermission(permission.key)} className="mt-0.5 shrink-0 rounded border-slate-300 text-[#304674] focus:ring-[#304674]" />
+                                                    <span className="min-w-0">
+                                                        <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{permission.label}</span>
+                                                        <span className="mt-0.5 block break-words text-[10px] text-slate-500 dark:text-slate-400">
+                                                            {permission.key === "stock.skus.view" ? "Edit stok memerlukan izin Edit dan sinkronkan stok." : permission.key}
+                                                        </span>
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                        {group === "Stock Management" && hasStockAccess && (
+                                            <StockScopeFields
+                                                profiles={stockProfiles}
+                                                selectedIds={form.stockProfileIds}
+                                                onChange={(stockProfileIds) => setForm((current) => ({ ...current, stockProfileIds }))}
+                                            />
+                                        )}
+                                    </fieldset>
+                                ))}
                             </div>
                             <label className="mt-6 flex cursor-pointer items-center justify-between rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><span><span className="block text-sm font-bold text-slate-700 dark:text-slate-200">Profil aktif</span><span className="text-xs text-slate-400">Profil nonaktif tidak dapat dipilih pada perangkat.</span></span><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} className="rounded border-slate-300 text-[#304674] focus:ring-[#304674]" /></label>
                         </div>

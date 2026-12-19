@@ -10,8 +10,11 @@ use App\Models\CashflowTransaction;
 use App\Models\FinancialAccount;
 use App\Models\FinancialTransfer;
 use App\Models\FinancialObligation;
+use App\Models\StockProfile;
+use App\Services\AccessControlService;
 use App\Services\CashflowService;
 use App\Services\MarketplaceEscrowSnapshotService;
+use App\Services\StockProfileDashboard;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +30,8 @@ class CashflowController extends Controller
         Request $request,
         CashflowService $cashflowService,
         MarketplaceEscrowSnapshotService $escrowSnapshotService,
+        StockProfileDashboard $stockDashboard,
+        AccessControlService $access,
     ) {
         $request->validate([
             'start_date' => 'nullable|date_format:Y-m-d',
@@ -139,8 +144,15 @@ class CashflowController extends Controller
             ->sortByDesc('occurred_at')
             ->values();
 
-        $cashPosition = (float) $accounts->where('category', 'cash')->sum('balance');
-        $assets = (float) $accounts->where('category', 'asset')->sum('balance');
+        $hasStockProfiles = StockProfile::where('user_id', $user->id)->exists();
+        $inventoryValue = $hasStockProfiles && $access->allows($request, 'products.hpp.view')
+            ? $stockDashboard->warehouseValue($user) : null;
+        $cashAccounts = $accounts->where('category', 'cash');
+        if ($hasStockProfiles) {
+            $cashAccounts = $cashAccounts->reject(fn (FinancialAccount $account) => $account->source_type === 'marketplace_escrow');
+        }
+        $cashPosition = (float) $cashAccounts->sum('balance');
+        $assets = (float) $accounts->where('category', 'asset')->sum('balance') + ($inventoryValue ?? 0);
         $manualDebt = (float) $obligations
             ->where('kind', 'debt')
             ->where('status', 'open')
@@ -175,6 +187,8 @@ class CashflowController extends Controller
                 ],
                 'summary' => [
                     'cash_position' => $cashPosition,
+                    'estimated_marketplace_escrow' => $hasStockProfiles && $escrowAccount ? (float) $escrowAccount->balance : null,
+                    'inventory_value' => $inventoryValue,
                     'assets' => $assets,
                     'supplier_payable' => $supplierDebt,
                     'manual_debt' => $manualDebt,

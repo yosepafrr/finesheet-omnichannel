@@ -1,6 +1,5 @@
 import { Children, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import ReactApexChart from "react-apexcharts";
 import toast from "react-hot-toast";
 import {
     ArrowDownLeft,
@@ -28,6 +27,9 @@ import {
     X,
 } from "lucide-react";
 import AppLayout from "../../views/components/layouts/AppLayout";
+import DashboardChart from "@/components/ui/DashboardChart";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import FinesheetSelect from "@/components/ui/FinesheetSelect";
 
 const accountTypes = {
@@ -167,26 +169,20 @@ function SelectField({ className = "", children, value, onChange, disabled, ...p
 }
 
 function Modal({ title, subtitle, icon: Icon, onClose, children, footer }) {
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => { document.body.style.overflow = previous; };
-    }, []);
-
     return (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+        <ModalOverlay onBackdropClick={onClose}>
             <div
                 role="dialog"
                 aria-modal="true"
-                className="flex max-h-[calc(100dvh-32px)] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-                onMouseDown={(event) => event.stopPropagation()}
+                aria-label={title}
+                className="flex max-h-[calc(100dvh-32px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
             >
                 <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#304674]/10 text-[#304674] dark:bg-blue-400/10 dark:text-blue-300">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]">
                         <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>
+                        <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">{title}</h2>
                         {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
                     </div>
                     <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800" aria-label="Tutup">
@@ -194,11 +190,11 @@ function Modal({ title, subtitle, icon: Icon, onClose, children, footer }) {
                     </button>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
-                <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-950/40">
+                <footer className="flex justify-end gap-2 border-t border-slate-200 bg-[#f3f4f8] px-5 py-4 dark:border-slate-700 dark:bg-[#2b3243]">
                     {footer}
                 </footer>
             </div>
-        </div>
+        </ModalOverlay>
     );
 }
 
@@ -214,22 +210,77 @@ function Field({ label, children }) {
 const inputClass = "h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#304674] focus:ring-2 focus:ring-[#304674]/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 const textAreaClass = "min-h-20 w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#304674] focus:ring-2 focus:ring-[#304674]/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 
-function SummaryMetric({ label, value, description, icon: Icon, tone = "default", children }) {
-    const emphasized = tone === "primary";
+const cashflowChartDate = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+const cashflowChartAmount = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
+const cashflowPeriodOptions = [
+    { value: "7_days", label: "7 hari" },
+    { value: "30_days", label: "30 hari" },
+    { value: "90_days", label: "90 hari" },
+    { value: "this_month", label: "Bulan ini" },
+    { value: "custom", label: "Pilih tanggal" },
+];
+
+const financePanel = "min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800";
+const financePanelTitle = "text-sm font-bold text-[#304674] dark:text-[#c6d6ed]";
+const financePanelSubtitle = "mt-1 text-xs text-slate-500 dark:text-slate-400";
+const financePanelHeader = "flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5";
+const balanceQuietButton = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[#d5e0eb] bg-[#eff4f8] px-2.5 py-1.5 text-left text-xs font-semibold text-[#304674] transition-colors hover:bg-[#e1eaf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] disabled:opacity-60 dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8] dark:hover:bg-[#2c3f54]";
+const balanceTotal = "mt-auto flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-slate-200/80 bg-[#eff4f8] px-4 py-3 text-sm text-[#304674] dark:border-slate-700 dark:bg-[#263649] dark:text-[#dbeaf8] sm:px-5";
+const formatBalance = (value) => value == null ? "\u2014" : formatRp(value);
+
+function CashflowTransactionRow({ transaction, onEdit, onDelete }) {
+    const isTransfer = transaction.direction === "transfer";
+    const isIncome = transaction.direction === "income";
+    const isExpense = !isTransfer && !isIncome;
+    const isEditable = !isTransfer && !transaction.is_read_only;
+    const Icon = isTransfer ? ArrowRightLeft : isIncome ? ArrowDownLeft : ArrowUpRight;
+    const title = isTransfer ? "Perpindahan Dana" : transaction.description;
+    const accountLabel = transaction.account?.name || (isTransfer ? "—" : transaction.source === "manual_order" ? "Akun tidak tersedia" : transaction.is_read_only ? "Profit Tracker" : "Tidak dipilih");
+    const iconTone = isExpense
+        ? "bg-[#f8f4ec] text-[#604d37] dark:bg-[#39332b] dark:text-[#f2e6d3]"
+        : "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]";
+    const amount = formatRp(transaction.amount);
+    const amountCell = "col-start-2 row-start-2 max-w-[8rem] break-words text-right text-xs font-semibold tabular-nums lg:table-cell lg:max-w-none lg:whitespace-nowrap lg:px-4 lg:py-3 lg:text-sm";
+
     return (
-        <div className={`min-w-0 border-b border-slate-200 p-4 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 dark:border-slate-700 ${emphasized ? "bg-[#304674] text-white" : "bg-white dark:bg-slate-900"}`}>
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className={`text-xs font-semibold ${emphasized ? "text-blue-100" : "text-slate-500 dark:text-slate-400"}`}>{label}</p>
-                    <p className={`mt-2 truncate text-xl font-bold sm:text-2xl ${emphasized ? "text-white" : "text-slate-900 dark:text-white"}`} title={formatRp(value)}>{formatRp(value)}</p>
-                    <p className={`mt-1 text-xs ${emphasized ? "text-blue-100" : "text-slate-400 dark:text-slate-500"}`}>{description}</p>
-                    {children}
+        <tr role="row" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2 rounded-xl border border-[#dce0e9] p-3 text-sm dark:border-[#434b5f] lg:table-row lg:rounded-none lg:border-0 lg:p-0 lg:hover:bg-[#f3f4f8] lg:dark:hover:bg-[#2b3243]">
+            <td role="cell" className="col-start-1 row-start-2 break-words text-xs text-slate-600 dark:text-slate-300 lg:whitespace-nowrap lg:px-4 lg:py-3">
+                {formatDate(transaction.occurred_at, true)}
+            </td>
+            <td role="cell" className={`row-start-1 min-w-0 lg:px-4 lg:py-3 ${isEditable ? "col-start-1" : "col-span-2"}`}>
+                <div className="flex items-start gap-2.5">
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${iconTone}`}><Icon size={16} aria-hidden="true" /></span>
+                    <div className="min-w-0">
+                        <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{title}</p>
+                        <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">
+                            {isTransfer ? amount : transaction.category || "Tanpa kategori"}
+                            {!isTransfer && transaction.is_read_only && " · Otomatis"}
+                        </p>
+                    </div>
                 </div>
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${emphasized ? "bg-white/10 text-white" : "bg-slate-100 text-[#304674] dark:bg-slate-800 dark:text-blue-300"}`}>
-                    <Icon className="h-4.5 w-4.5" />
-                </div>
-            </div>
-        </div>
+            </td>
+            <td role="cell" className="col-span-2 row-start-3 min-w-0 break-words text-xs text-slate-600 dark:text-slate-300 lg:px-4 lg:py-3">
+                <span className="font-semibold lg:hidden">Akun: </span>{accountLabel}
+            </td>
+            <td role="cell" className={`${amountCell} text-[#304674] dark:text-[#dbeaf8] ${isIncome ? "" : "hidden"}`}>
+                {isIncome && <span className="block text-[10px] font-medium lg:hidden">Pemasukan</span>}
+                {isIncome ? amount : "—"}
+            </td>
+            <td role="cell" className={`${amountCell} text-[#604d37] dark:text-[#f2e6d3] ${isExpense ? "" : "hidden"}`}>
+                {isExpense && <span className="block text-[10px] font-medium lg:hidden">Pengeluaran</span>}
+                {isExpense ? amount : "—"}
+            </td>
+            <td role="cell" className={`col-start-2 row-start-1 lg:table-cell lg:px-4 lg:py-3 ${isEditable ? "" : "hidden"}`}>
+                {isEditable && <div className="flex justify-end gap-1">
+                    <button type="button" onClick={() => onEdit(transaction)} aria-label={`Edit ${title}`} className="grid h-8 w-8 place-items-center rounded-lg bg-[#eff4f8] text-[#304674] transition hover:bg-[#e1eaf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:bg-[#263649] dark:text-[#dbeaf8] dark:hover:bg-[#2c3f54]">
+                        <Pencil size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => onDelete(transaction)} aria-label={`Hapus ${title}`} className="grid h-8 w-8 place-items-center rounded-lg text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                        <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                </div>}
+            </td>
+        </tr>
     );
 }
 
@@ -252,30 +303,30 @@ function AccountRow({ account, onEdit, onDelete }) {
 
     return (
         <div className="border-t border-slate-100 first:border-t-0 dark:border-slate-800">
-            <div className="flex items-center gap-3 px-4 py-3">
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${isIntegratedEscrow ? "bg-blue-50 text-[#304674] dark:bg-blue-400/10 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:px-5">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eff4f8] text-[#476796] dark:bg-[#263649] dark:text-[#b9d3e8]`}>
                     <Icon className="h-4 w-4" />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{account.name}</p>
+                        <p className="min-w-0 break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{account.name}</p>
                         {isIntegratedEscrow && <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${syncStatus === "failed" ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300" : isSyncing ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" : "bg-blue-50 text-[#304674] dark:bg-blue-400/10 dark:text-blue-300"}`}>
                             {isSyncing && <LoaderCircle className="h-2.5 w-2.5 animate-spin" />}
                             {syncStatus === "failed" ? "SINKRONISASI GAGAL" : isSyncing ? "MENYINKRONKAN" : "TERINTEGRASI"}
                         </span>}
                     </div>
-                    <p className="text-xs text-slate-400">{isIntegratedEscrow
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{isIntegratedEscrow
                         ? (isSyncing && integratedStores.length === 0 ? "Menyiapkan snapshot escrow pertama..." : `${integratedStores.length} toko | Tidak termasuk saldo penjual`)
                         : (subtypeLabels[account.subtype] || account.subtype)}</p>
                 </div>
-                <p className="shrink-0 text-sm font-bold text-slate-900 dark:text-white">{formatRp(account.balance)}</p>
-                <div className="flex shrink-0 gap-1">
+                <p className="col-start-2 row-start-2 min-w-0 break-words text-sm font-bold tabular-nums text-[#304674] dark:text-[#dbeaf8] sm:col-start-3 sm:row-start-1">{formatRp(account.balance)}</p>
+                <div className="col-start-3 row-span-2 row-start-1 flex gap-1 sm:col-start-4 sm:row-span-1">
                     {isIntegratedEscrow && integratedStores.length > 0 && <button type="button" onClick={() => setDetailsOpen((current) => !current)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" title="Rincian escrow">{detailsOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</button>}
                     {!isIntegratedEscrow && <button type="button" onClick={() => onEdit(account)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>}
                     <button type="button" onClick={() => onDelete(account)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10" title={isIntegratedEscrow ? "Hapus integrasi escrow" : "Hapus"}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
             </div>
-            {isIntegratedEscrow && detailsOpen && <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 dark:border-slate-800 dark:bg-slate-950/30">
+            {isIntegratedEscrow && detailsOpen && <div className="border-t border-slate-100 bg-[#f3f4f8] px-4 py-2 dark:border-slate-700 dark:bg-[#2b3243] sm:px-5">
                 {integratedStores.map((store) => <div key={store.store_id} className="flex items-center justify-between gap-3 py-1.5 text-xs">
                     <div className="min-w-0"><p className="truncate font-semibold text-slate-600 dark:text-slate-300">{store.store_name}</p><p className="text-[11px] text-slate-400">{store.platform} | {store.order_count} pesanan aktif</p></div>
                     <strong className="shrink-0 text-slate-700 dark:text-slate-200">{formatRp(store.amount)}</strong>
@@ -440,20 +491,21 @@ export default function Cashflow({ view = "cashflow" }) {
     }, [escrowIsSyncing, loadData]);
 
     const chartOptions = useMemo(() => ({
-        chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Geist Variable, sans-serif" },
-        colors: ["#0f9f6e", "#ef4444"],
+        chart: { toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, fontFamily: "Geist Variable, sans-serif", foreColor: "#78869a" },
+        colors: ["#5f83a8", "#b28d60"],
         dataLabels: { enabled: false },
-        stroke: { curve: "smooth", width: 2 },
+        stroke: { curve: "straight", width: 2.5 },
         fill: { type: "gradient", gradient: { opacityFrom: 0.28, opacityTo: 0.03, stops: [0, 90, 100] } },
-        grid: { borderColor: "#e2e8f0", strokeDashArray: 4, padding: { left: 8, right: 8 } },
+        markers: { size: (data?.chart?.length ?? 0) <= 7 ? 3 : 0 },
+        grid: { borderColor: "rgba(148,163,184,.24)", strokeDashArray: 4 },
         xaxis: {
-            categories: data?.chart?.map((item) => formatDate(`${item.date}T00:00:00`)) || [],
-            labels: { style: { colors: "#94a3b8", fontSize: "11px" }, rotate: -35 },
+            categories: data?.chart?.map((item) => cashflowChartDate.format(new Date(`${item.date}T00:00:00`))) || [],
+            labels: { rotate: 0, trim: false, offsetY: 4 },
             axisBorder: { show: false }, axisTicks: { show: false },
         },
-        yaxis: { labels: { style: { colors: "#94a3b8", fontSize: "11px" }, formatter: (value) => `${Math.round(value / 1000)}rb` } },
-        tooltip: { y: { formatter: formatRp } },
-        legend: { show: false },
+        yaxis: { labels: { formatter: (value) => "Rp" + cashflowChartAmount.format(value) } },
+        tooltip: { shared: true, intersect: false, y: { formatter: formatRp } },
+        legend: { position: "top", horizontalAlign: "left", fontSize: "11px", itemMargin: { horizontal: 9, vertical: 4 } },
     }), [data?.chart]);
 
     const chartSeries = useMemo(() => [
@@ -613,11 +665,11 @@ export default function Cashflow({ view = "cashflow" }) {
 
     return (
         <AppLayout>
-            <main className="min-h-full bg-slate-50 px-4 py-5 dark:bg-slate-950 sm:px-6 lg:px-8">
+            <div className="min-w-0">
                 <div className="mx-auto max-w-[1600px] space-y-6">
                     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{isBalanceSheet ? "Balance Sheet" : "Cashflow"}</h1>
+                            <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">{isBalanceSheet ? "Balance Sheet" : "Cashflow"}</h1>
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 {isBalanceSheet
                                     ? "Pantau posisi kas, aset, utang, piutang, dan kekayaan bersih."
@@ -634,76 +686,79 @@ export default function Cashflow({ view = "cashflow" }) {
                             {isBalanceSheet && <button type="button" onClick={openTransfer} disabled={transferAccounts.length < 2} title={transferAccounts.length < 2 ? "Tambahkan minimal dua akun kas manual" : "Transfer antar akun"} className="flex h-10 items-center gap-2 rounded-md bg-[#304674] px-4 text-sm font-semibold text-white transition hover:bg-[#26395f] disabled:cursor-not-allowed disabled:opacity-50">
                                 <ArrowRightLeft className="h-4 w-4" /> Transfer Dana
                             </button>}
-                            {!isBalanceSheet && <button type="button" onClick={() => openTransaction()} className="flex h-10 items-center gap-2 rounded-md bg-[#304674] px-4 text-sm font-semibold text-white transition hover:bg-[#26395f] active:translate-y-px">
+                            {!isBalanceSheet && <button type="button" onClick={() => openTransaction()} className="flex min-h-10 items-center gap-2 rounded-xl bg-[#304674] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#25395f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:bg-[#334b79] dark:hover:bg-[#2c3f66]">
                                 <Plus className="h-4 w-4" /> Catat transaksi
                             </button>}
                         </div>
                     </header>
 
                     {isBalanceSheet && <>
-                    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700 sm:px-5">
-                            <div>
-                                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Ringkasan Keuangan</h2>
-                                <p className="mt-0.5 text-xs text-slate-400">Posisi saldo dan kewajiban terkini</p>
+                    <section aria-labelledby="balance-summary-title" className="space-y-3 sm:space-y-4">
+                        <div className={financePanel}>
+                            <div className={financePanelHeader}>
+                                <div>
+                                    <h2 id="balance-summary-title" className={financePanelTitle}>Ringkasan Keuangan</h2>
+                                    <p className={financePanelSubtitle}>Posisi saldo dan kewajiban terkini</p>
+                                </div>
                             </div>
-                            <Scale className="h-4 w-4 text-slate-400" />
                         </div>
-                        <div className="grid md:grid-cols-4">
-                            <SummaryMetric label="Posisi kas" value={data?.summary?.cash_position} description={`${cashAccounts.length} akun aktif`} icon={WalletCards} />
-                            <SummaryMetric label="Aset" value={data?.summary?.assets} description={`${assetAccounts.length} portofolio`} icon={TrendingUp} />
-                            <SummaryMetric label="Total utang" value={data?.summary?.total_debt} description={`Piutang ${formatRp(data?.summary?.receivables)}`} icon={ReceiptText} />
-                            <SummaryMetric label="Kekayaan bersih" value={data?.summary?.net_worth} description="Kas + aset + piutang - utang" icon={Scale} tone="primary" />
+                        <div className="grid grid-cols-1 gap-3.5 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                            <DashboardMetricCard label="Posisi kas" value={formatBalance(data?.summary?.cash_position)} detail={data ? cashAccounts.length.toLocaleString("id-ID") + " akun aktif" : null} icon={WalletCards} tone="blue" compact />
+                            <DashboardMetricCard label="Aset" value={formatBalance(data?.summary?.assets)} detail={data ? assetAccounts.length.toLocaleString("id-ID") + " portofolio" : null} icon={TrendingUp} tone="slate" compact />
+                            <DashboardMetricCard label="Total utang" value={formatBalance(data?.summary?.total_debt)} detail={data?.summary?.receivables != null ? "Piutang " + formatRp(data.summary.receivables) : null} icon={ReceiptText} tone="sand" compact />
+                            <DashboardMetricCard label="Kekayaan bersih" value={formatBalance(data?.summary?.net_worth)} detail="Kas + aset + piutang − utang" icon={Scale} tone="navy" compact />
                         </div>
                     </section>
 
-                    <section className="grid gap-4 xl:grid-cols-2">
-                        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                            <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <section className="grid gap-3 sm:gap-4 xl:grid-cols-2">
+                        <div className={`${financePanel} flex flex-col`}>
+                            <div className={financePanelHeader}>
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">Posisi Kas</h2>
-                                    <p className="text-xs text-slate-400">Bank, kas, e-wallet, dan marketplace</p>
+                                    <h2 className={financePanelTitle}>Posisi Kas</h2>
+                                    <p className={financePanelSubtitle}>Bank, kas, e-wallet, dan marketplace</p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    {!escrowAccount && <button type="button" onClick={integrateMarketplaceEscrow} disabled={integratingEscrow} className="flex h-8 items-center gap-1.5 rounded-md border border-[#304674]/20 bg-blue-50 px-2.5 text-xs font-semibold text-[#304674] transition hover:bg-blue-100 disabled:opacity-60 dark:border-blue-400/20 dark:bg-blue-400/10 dark:text-blue-300">
+                                    {!escrowAccount && <button type="button" onClick={integrateMarketplaceEscrow} disabled={integratingEscrow} className={balanceQuietButton}>
                                         {integratingEscrow ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Cable className="h-3.5 w-3.5" />} Integrasikan escrow marketplace
                                     </button>}
-                                    <button type="button" onClick={() => openAccount(null, "cash")} className="flex h-8 items-center gap-1.5 rounded-md bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"><Plus className="h-3.5 w-3.5" /> Tambah</button>
+                                    <button type="button" onClick={() => openAccount(null, "cash")} className={balanceQuietButton}><Plus className="h-3.5 w-3.5" /> Tambah</button>
                                 </div>
                             </div>
                             {cashAccounts.length ? cashAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />) : <EmptyRows label="Belum ada akun kas yang dicatat." />}
-                            <div className="flex justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950/40"><span className="font-medium text-slate-500">Total posisi kas</span><strong className="text-slate-900 dark:text-white">{formatRp(data?.summary?.cash_position)}</strong></div>
+                            {data?.summary?.estimated_marketplace_escrow != null && <p className="px-4 py-2 text-xs text-slate-500">Escrow marketplace {formatRp(data.summary.estimated_marketplace_escrow)} · estimasi di luar total posisi kas</p>}
+                            <div className={balanceTotal}><span className="font-medium">Total posisi kas</span><strong className="break-all tabular-nums">{formatBalance(data?.summary?.cash_position)}</strong></div>
                         </div>
 
-                        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                            <div className="flex items-center justify-between px-4 py-3">
+                        <div className={`${financePanel} flex flex-col`}>
+                            <div className={financePanelHeader}>
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">Aset</h2>
-                                    <p className="text-xs text-slate-400">Investasi, properti, dan aset usaha</p>
+                                    <h2 className={financePanelTitle}>Aset</h2>
+                                    <p className={financePanelSubtitle}>Investasi, properti, dan aset usaha</p>
                                 </div>
-                                <button type="button" onClick={() => openAccount(null, "asset")} className="flex h-8 items-center gap-1.5 rounded-md bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"><Plus className="h-3.5 w-3.5" /> Tambah</button>
+                                <button type="button" onClick={() => openAccount(null, "asset")} className={balanceQuietButton}><Plus className="h-3.5 w-3.5" /> Tambah</button>
                             </div>
-                            {assetAccounts.length ? assetAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />) : <EmptyRows label="Belum ada aset atau investasi yang dicatat." />}
-                            <div className="flex justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950/40"><span className="font-medium text-slate-500">Total aset</span><strong className="text-slate-900 dark:text-white">{formatRp(data?.summary?.assets)}</strong></div>
+                            {assetAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />)}
+                            {data?.summary?.inventory_value != null ? <a href="/stock-management" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-slate-100 px-4 py-3 text-sm font-semibold text-[#304674] hover:bg-[#eff4f8] dark:border-slate-700 dark:text-[#dbeaf8] dark:hover:bg-[#263649] sm:px-5"><span>Persediaan milik sendiri</span><span className="break-all tabular-nums">{formatRp(data.summary.inventory_value)}</span></a> : !assetAccounts.length && <EmptyRows label="Belum ada aset atau investasi yang dicatat." />}
+                            <div className={balanceTotal}><span className="font-medium">Total aset</span><strong className="break-all tabular-nums">{formatBalance(data?.summary?.assets)}</strong></div>
                         </div>
                     </section>
 
-                    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+                    <section className={financePanel}>
+                        <div className={financePanelHeader}>
                             <div>
-                                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Utang dan Piutang</h2>
-                                <p className="text-xs text-slate-400">Tagihan supplier terhubung otomatis dari Supplier Transactions</p>
+                                <h2 className={financePanelTitle}>Utang dan Piutang</h2>
+                                <p className={financePanelSubtitle}>Tagihan supplier terhubung otomatis dari Supplier Transactions</p>
                             </div>
-                            <div className="flex gap-2">
-                                <button type="button" onClick={() => openObligation(null, "receivable")} className="h-8 rounded-md border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300">Tambah piutang</button>
-                                <button type="button" onClick={() => openObligation(null, "debt")} className="h-8 rounded-md bg-slate-800 px-2.5 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700">Tambah utang</button>
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" onClick={() => openObligation(null, "receivable")} className={balanceQuietButton}>Tambah piutang</button>
+                                <button type="button" onClick={() => openObligation(null, "debt")} className={balanceQuietButton}>Tambah utang</button>
                             </div>
                         </div>
-                        <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-slate-200 dark:lg:divide-slate-700">
+                        <div className="grid divide-y divide-slate-200/80 border-t border-slate-200/80 dark:divide-slate-700 dark:border-slate-700 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
                             <div>
-                                <div className="flex items-center justify-between bg-rose-50/60 px-4 py-3 dark:bg-rose-500/5">
-                                    <span className="text-xs font-bold text-rose-700 dark:text-rose-300">UTANG</span>
-                                    <strong className="text-sm text-rose-700 dark:text-rose-300">{formatRp(data?.summary?.total_debt)}</strong>
+                                <div className="flex items-center justify-between bg-[#f8f4ec] px-4 py-3 text-[#604d37] dark:bg-[#39332b] dark:text-[#f2e6d3] sm:px-5">
+                                    <span className="text-xs font-bold">Utang</span>
+                                    <strong className="text-sm tabular-nums">{formatBalance(data?.summary?.total_debt)}</strong>
                                 </div>
                                 {data?.supplier_payables?.map((item) => (
                                     <div key={`supplier-${item.supplier_id}`} className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm dark:border-slate-800">
@@ -728,9 +783,9 @@ export default function Cashflow({ view = "cashflow" }) {
                                 {!data?.supplier_payables?.length && !manualDebt.length && <EmptyRows label="Tidak ada utang yang belum diselesaikan." />}
                             </div>
                             <div>
-                                <div className="flex items-center justify-between bg-emerald-50/60 px-4 py-3 dark:bg-emerald-500/5">
-                                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">PIUTANG</span>
-                                    <strong className="text-sm text-emerald-700 dark:text-emerald-300">{formatRp(data?.summary?.receivables)}</strong>
+                                <div className="flex items-center justify-between bg-[#eff4f8] px-4 py-3 text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8] sm:px-5">
+                                    <span className="text-xs font-bold">Piutang</span>
+                                    <strong className="text-sm tabular-nums">{formatBalance(data?.summary?.receivables)}</strong>
                                 </div>
                                 {receivables.map((item) => (
                                     <div key={`receivable-${item.id}`} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-slate-800">
@@ -747,60 +802,96 @@ export default function Cashflow({ view = "cashflow" }) {
                     </>}
 
                     {!isBalanceSheet && (
-                    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
-                            <div>
-                                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Arus Kas</h2>
-                                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                                    <span>Profit harian ditambahkan otomatis sebagai pemasukan read-only</span>
-                                    {profitLoading && <span className="inline-flex items-center gap-1 font-medium text-[#304674] dark:text-blue-300"><LoaderCircle className="h-3 w-3 animate-spin" /> Menyiapkan profit {profitProgress.ready}/{profitProgress.total || "..."} hari</span>}
-                                    {profitLoadFailed && <span className="font-medium text-amber-600 dark:text-amber-400">Sebagian profit belum dapat dimuat. Data utama tetap tersedia.</span>}
+                        <>
+                            <section aria-labelledby="cashflow-summary-title" className="space-y-3 sm:space-y-4">
+                                <div className={`${financePanel} ${financePanelHeader}`}>
+                                    <div>
+                                        <h2 id="cashflow-summary-title" className={financePanelTitle}>Arus Kas</h2>
+                                        <p className={financePanelSubtitle}>{formatDate(`${startDate}T00:00:00`)} – {formatDate(`${endDate}T00:00:00`)}</p>
+                                    </div>
+                                    <div className="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto">
+                                        <FinesheetSelect
+                                            ariaLabel="Periode arus kas"
+                                            value={period}
+                                            onChange={applyPeriod}
+                                            options={cashflowPeriodOptions}
+                                            className="w-full sm:w-36"
+                                            icon={CalendarDays}
+                                            showOptionIcons={false}
+                                            compact
+                                        />
+                                        {period === "custom" && (
+                                            <div className="grid w-full grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:w-auto">
+                                                <Field label="Tanggal mulai"><input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className={`${inputClass} min-w-0 sm:w-36`} /></Field>
+                                                <Field label="Tanggal akhir"><input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className={`${inputClass} min-w-0 sm:w-36`} /></Field>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <SelectField className="w-36" value={period} onChange={(event) => applyPeriod(event.target.value)}>
-                                    <option value="7_days">7 hari</option><option value="30_days">30 hari</option><option value="90_days">90 hari</option><option value="this_month">Bulan ini</option><option value="custom">Pilih tanggal</option>
-                                </SelectField>
-                                {period === "custom" && <><input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className={`${inputClass} w-36`} /><span className="text-xs text-slate-400">sampai</span><input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className={`${inputClass} w-36`} /></>}
-                            </div>
-                        </div>
-                        <div className="grid border-b border-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-slate-200 dark:border-slate-700 dark:sm:divide-slate-700">
-                            <div className="p-4"><p className="text-xs font-medium text-slate-400">Pemasukan</p><p className="mt-1 text-lg font-bold text-emerald-600">+ {formatRp(data?.cashflow_totals?.income)}</p></div>
-                            <div className="p-4"><p className="text-xs font-medium text-slate-400">Pengeluaran</p><p className="mt-1 text-lg font-bold text-rose-600">- {formatRp(data?.cashflow_totals?.expense)}</p></div>
-                            <div className="p-4"><p className="text-xs font-medium text-slate-400">Arus kas bersih</p><p className={`mt-1 text-lg font-bold ${Number(data?.cashflow_totals?.net) >= 0 ? "text-[#304674] dark:text-blue-300" : "text-rose-600"}`}>{formatRp(data?.cashflow_totals?.net)}</p></div>
-                        </div>
-                        {data?.chart?.length > 0 && <div className="border-b border-slate-200 px-2 py-3 dark:border-slate-700 sm:px-4"><ReactApexChart type="area" height={245} options={chartOptions} series={chartSeries} /></div>}
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[760px] text-left">
-                                <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-400 dark:bg-slate-950/40"><tr><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Transaksi</th><th className="px-4 py-3">Akun</th><th className="px-4 py-3 text-right">Pemasukan</th><th className="px-4 py-3 text-right">Pengeluaran</th><th className="w-20 px-4 py-3"></th></tr></thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {data?.transactions?.map((transaction) => transaction.direction === "transfer" ? (
-                                        <tr key={`transfer-${transaction.id}`} className="text-sm transition hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                                            <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{formatDate(transaction.occurred_at, true)}</td>
-                                            <td className="px-4 py-3"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-[#304674] dark:bg-blue-500/10 dark:text-blue-300"><ArrowRightLeft className="h-4 w-4" /></span><div><p className="font-semibold text-slate-800 dark:text-slate-100">Perpindahan Dana</p><p className="text-xs text-slate-500">{formatRp(transaction.amount)}</p></div></div></td>
-                                            <td className="px-4 py-3 text-xs font-medium text-slate-500">{transaction.account?.name}</td>
-                                            <td className="px-4 py-3 text-right text-slate-400">-</td>
-                                            <td className="px-4 py-3 text-right text-slate-400">-</td>
-                                            <td className="px-4 py-3" />
-                                        </tr>
-                                    ) : (
-                                        <tr key={`${transaction.source}-${transaction.id}`} className="text-sm transition hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                                            <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{formatDate(transaction.occurred_at, true)}</td>
-                                            <td className="px-4 py-3"><div className="flex items-center gap-2.5"><div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${transaction.direction === "income" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10" : "bg-rose-50 text-rose-600 dark:bg-rose-500/10"}`}>{transaction.direction === "income" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</div><div><p className="font-semibold text-slate-800 dark:text-slate-100">{transaction.description}</p><p className="text-xs text-slate-400">{transaction.category || "Tanpa kategori"}{transaction.is_read_only ? " · Otomatis" : ""}</p></div></div></td>
-                                            <td className="px-4 py-3 text-xs font-medium text-slate-500">{transaction.account?.name || (transaction.source === "manual_order" ? "Akun tidak tersedia" : transaction.is_read_only ? "Profit Tracker" : "Tidak dipilih")}</td>
-                                            <td className="px-4 py-3 text-right font-semibold text-emerald-600">{transaction.direction === "income" ? formatRp(transaction.amount) : "-"}</td>
-                                            <td className="px-4 py-3 text-right font-semibold text-rose-600">{transaction.direction === "expense" ? formatRp(transaction.amount) : "-"}</td>
-                                            <td className="px-4 py-3"><div className="flex justify-end gap-1">{!transaction.is_read_only && <><button type="button" onClick={() => openTransaction(transaction)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" title="Edit"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setDeleteTarget({ type: "transactions", item: transaction })} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10" title="Hapus"><Trash2 className="h-3.5 w-3.5" /></button></>}</div></td>
-                                        </tr>
-                                    ))}
-                                    {!data?.transactions?.length && <tr><td colSpan="6" className="px-4 py-10 text-center text-sm text-slate-400">Belum ada transaksi pada periode ini.</td></tr>}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
+                                {(profitLoading || profitLoadFailed) && (
+                                    <p role="status" className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${profitLoadFailed ? "border-[#e8dfcf] bg-[#f8f4ec] text-[#604d37] dark:border-[#534837] dark:bg-[#39332b] dark:text-[#f2e6d3]" : "border-[#d5e0eb] bg-[#eff4f8] text-[#304674] dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8]"}`}>
+                                        {profitLoading && <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" />}
+                                        {profitLoading ? `Menyiapkan profit ${profitProgress.ready}/${profitProgress.total || "..."} hari` : "Sebagian profit belum dapat dimuat. Data utama tetap tersedia."}
+                                    </p>
+                                )}
+                                <div className="grid gap-2.5 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-4">
+                                    <DashboardMetricCard label="Pemasukan" value={formatBalance(data?.cashflow_totals?.income)} icon={ArrowDownLeft} tone="blue" compact />
+                                    <DashboardMetricCard label="Pengeluaran" value={formatBalance(data?.cashflow_totals?.expense)} icon={ArrowUpRight} tone="sand" compact />
+                                    <div className="min-w-0 min-[360px]:col-span-2 sm:col-span-1 [&>article]:h-full">
+                                        <DashboardMetricCard label="Arus kas bersih" value={formatBalance(data?.cashflow_totals?.net)} icon={WalletCards} tone="navy" compact />
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section className={financePanel} aria-labelledby="cashflow-chart-title">
+                                <h2 id="cashflow-chart-title" className={`${financePanelTitle} px-4 pt-4 sm:px-5`}>Tren arus kas</h2>
+                                {data?.chart?.length > 0 ? (
+                                    <DashboardChart type="area" options={chartOptions} series={chartSeries} />
+                                ) : (
+                                    <p className="px-4 py-6 text-sm text-slate-500 dark:text-slate-400 sm:px-5">Belum ada data arus kas pada periode ini.</p>
+                                )}
+                            </section>
+
+                            <section className={financePanel} aria-labelledby="cashflow-transactions-title">
+                                <div className={financePanelHeader}>
+                                    <div>
+                                        <h2 id="cashflow-transactions-title" className={financePanelTitle}>Daftar transaksi</h2>
+                                        <p className={financePanelSubtitle}>Profit harian dan iklan marketplace terisi otomatis dari Profit Tracker.</p>
+                                    </div>
+                                </div>
+                                {data?.transactions?.length > 0 ? (
+                                    <div className="min-w-0 overflow-x-auto lg:border-t lg:border-slate-200/80 dark:lg:border-slate-700">
+                                        <table role="table" aria-label="Transaksi arus kas" className="block w-full text-left lg:table lg:min-w-[700px]">
+                                            <thead role="rowgroup" className="sr-only bg-[#f3f4f8] text-xs font-semibold text-[#38465f] dark:bg-[#2b3243] dark:text-[#e0e5f0] lg:not-sr-only lg:table-header-group">
+                                                <tr role="row">
+                                                    <th role="columnheader" scope="col" className="px-4 py-3">Tanggal</th>
+                                                    <th role="columnheader" scope="col" className="px-4 py-3">Transaksi</th>
+                                                    <th role="columnheader" scope="col" className="px-4 py-3">Akun</th>
+                                                    <th role="columnheader" scope="col" className="px-4 py-3 text-right">Pemasukan</th>
+                                                    <th role="columnheader" scope="col" className="px-4 py-3 text-right">Pengeluaran</th>
+                                                    <th role="columnheader" scope="col" className="px-4 py-3 text-right">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody role="rowgroup" className="grid gap-2.5 px-3 pb-3 lg:table-row-group lg:divide-y lg:divide-slate-100 lg:p-0 dark:lg:divide-slate-700">
+                                                {data.transactions.map((transaction) => (
+                                                    <CashflowTransactionRow
+                                                        key={`${transaction.source}-${transaction.id}`}
+                                                        transaction={transaction}
+                                                        onEdit={openTransaction}
+                                                        onDelete={(item) => setDeleteTarget({ type: "transactions", item })}
+                                                    />
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : (
+                                    <p className="px-4 pb-5 text-sm text-slate-500 dark:text-slate-400 sm:px-5">Belum ada transaksi pada periode ini.</p>
+                                )}
+                            </section>
+                        </>
                     )}
                 </div>
-            </main>
+            </div>
 
             {modal === "transfer" && <Modal title="Transfer Dana" subtitle="Perpindahan antar akun dicatat terpisah dari pemasukan dan pengeluaran." icon={ArrowRightLeft} onClose={closeModal} footer={<><button type="button" onClick={closeModal} className="h-10 rounded-md border border-slate-200 px-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button><button type="submit" form="transfer-form" disabled={saving} className="flex h-10 min-w-28 items-center justify-center rounded-md bg-[#304674] px-4 text-sm font-semibold text-white disabled:opacity-60">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Transfer Dana"}</button></>}>
                 <form id="transfer-form" onSubmit={saveTransfer} className="grid gap-4 sm:grid-cols-2">

@@ -19,7 +19,8 @@ import OnboardingTour from "@/components/OnboardingTour";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { useAccess } from "@/contexts/AccessContext";
-import { CheckCircle2, PackagePlus, SquareMousePointer, X } from "lucide-react";
+import { Boxes, CheckCircle2, List, PackagePlus, RefreshCw, Search, SquareMousePointer, Store, X } from "lucide-react";
+import FinesheetSelect from "@/components/ui/FinesheetSelect";
 
 const PRODUCT_TOUR_STEPS = [
     {
@@ -67,7 +68,7 @@ function PlatformIcon({ platform }) {
 function StockBadge({ stock }) {
     return (
         <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium ${stock > 0 ? "bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400"}`}
+            className={`inline-flex items-center text-xs font-semibold tabular-nums ${stock > 0 ? "text-[#304674] dark:text-[#dbeaf8]" : "text-rose-700 dark:text-rose-300"}`}
         >
             {stock}
         </span>
@@ -102,7 +103,7 @@ function MarketplaceMasterAction({ product, onConvert, fullWidth = false }) {
     if (state === "converted") {
         return (
             <span
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300 ${fullWidth ? "w-full" : ""}`}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 ${fullWidth ? "w-full" : ""}`}
             >
                 <CheckCircle2 size={14} />
                 Sudah master
@@ -113,7 +114,7 @@ function MarketplaceMasterAction({ product, onConvert, fullWidth = false }) {
     if (state === "unavailable") {
         return (
             <span
-                className={`inline-flex items-center justify-center rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-400 dark:bg-slate-700/60 dark:text-slate-500 ${fullWidth ? "w-full" : ""}`}
+                className={`inline-flex items-center text-xs font-medium text-slate-500 dark:text-slate-400 ${fullWidth ? "w-full" : ""}`}
             >
                 SKU kosong
             </span>
@@ -151,62 +152,7 @@ function SkeletonTable() {
 }
 
 function LimitDropdown({ value, onChange }) {
-    const [isOpen, setIsOpen] = useState(false);
-    const dropdownRef = useRef(null);
-
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target))
-                setIsOpen(false);
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () =>
-            document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
-
-    return (
-        <div className="relative" ref={dropdownRef}>
-            <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="group flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all focus:outline-none"
-            >
-                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 group-hover:text-[#304674] dark:group-hover:text-blue-400 transition-colors">
-                    {value}
-                </span>
-                <span
-                    className={`material-symbols-rounded text-slate-400 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
-                >
-                    expand_more
-                </span>
-            </button>
-            <AnimatePresence>
-                {isOpen && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="absolute left-0 bottom-full mb-2 w-32 bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-800 overflow-hidden origin-bottom-left z-50"
-                    >
-                        <div className="p-2">
-                            {[30, 50, 100].map((option) => (
-                                <button
-                                    key={option}
-                                    onClick={() => {
-                                        onChange(option);
-                                        setIsOpen(false);
-                                    }}
-                                    className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-xl transition-colors text-left ${value === option ? "text-[#304674] bg-slate-50 dark:bg-slate-800 dark:text-blue-400" : "text-slate-600 dark:text-slate-300 hover:text-[#304674] hover:bg-slate-50 dark:hover:bg-slate-800"}`}
-                                >
-                                    {option} Data
-                                </button>
-                            ))}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
-    );
+    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah produk per halaman" icon={List} compact className="w-36" menuMinWidth={144} />;
 }
 
 export default function ProductList() {
@@ -248,8 +194,6 @@ export default function ProductList() {
     const [convertingMarketplace, setConvertingMarketplace] = useState(false);
 
     const [selectedStore, setSelectedStore] = useState("");
-    const storeDropdownRef = useRef(null);
-    const [isStoreDropdownOpen, setIsStoreDropdownOpen] = useState(false);
     const abortControllerRef = useRef(null);
     const fetchRequestIdRef = useRef(0);
 
@@ -259,20 +203,6 @@ export default function ProductList() {
         const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
         return () => window.clearTimeout(timeout);
     }, [search]);
-
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (
-                storeDropdownRef.current &&
-                !storeDropdownRef.current.contains(e.target)
-            ) {
-                setIsStoreDropdownOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () =>
-            document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
 
     useEffect(() => {
         setPageByStore({});
@@ -503,12 +433,12 @@ export default function ProductList() {
 
     return (
         <AppLayout>
-            <div className="min-h-screen min-w-full bg-slate-50 dark:bg-slate-900 transition-colors duration-300 py-2 px-1 sm:px-2">
-                <div className="space-y-8 pb-10 animate-fade-in-up">
+            <div className="mx-auto min-w-0 max-w-[1600px]">
+                <div className="space-y-3 sm:space-y-4">
                     {/* Header */}
-                    <div className="flex flex-col gap-4 bg-slate-50 pb-2 pt-2 dark:bg-slate-900 md:sticky md:top-0 md:z-20 md:flex-row md:items-center md:justify-between">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-800 dark:text-white tracking-tight">
+                            <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">
                                 Product Management
                             </h1>
                             <p className="text-sm text-gray-500 dark:text-slate-400">
@@ -516,141 +446,59 @@ export default function ProductList() {
                                 toko Anda.
                             </p>
                         </div>
-                        <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+                        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
                             {canSyncProducts && <button
                                 id="tour-sync-btn"
                                 onClick={handleSync}
                                 disabled={syncing || syncingStoreId !== null}
-                                className="flex items-center justify-center gap-2 px-4 py-2 bg-[#304674] hover:bg-[#243558] dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-70 whitespace-nowrap w-full md:w-auto"
+                                className="flex items-center justify-center gap-2 px-4 py-2 bg-[#304674] hover:bg-[#243558] dark:bg-[#334b79] dark:hover:bg-[#2c3f66] text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-70 whitespace-nowrap w-full md:w-auto"
                             >
-                                <span
-                                    className={`material-symbols-rounded text-[20px] ${syncing ? "animate-spin" : ""}`}
-                                >
-                                    sync
-                                </span>
+                                <RefreshCw size={16} aria-hidden="true" className={syncing ? "animate-spin" : ""} />
                                 {syncing
                                     ? "Menyelaraskan..."
                                     : "Sinkronisasi Data"}
                             </button>}
-                            <div className="relative w-full md:w-64">
-                                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
-                                    <span className="material-symbols-rounded text-lg">
-                                        search
-                                    </span>
-                                </span>
+                            <div className="relative w-full lg:w-52">
+                                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
+                                    aria-label="Cari produk"
                                     placeholder="Cari produk..."
-                                    className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-800 dark:text-white focus:ring-[#304674] dark:focus:ring-blue-500 focus:border-[#304674] dark:focus:border-blue-500 transition"
+                                    className="h-10 w-full rounded-lg border border-[#d5e0eb] bg-white pl-9 pr-3 dark:border-[#434b5f] dark:bg-slate-800 text-sm text-gray-800 dark:text-white focus:ring-[#304674] dark:focus:ring-blue-500 focus:border-[#304674] dark:focus:border-blue-500 transition"
                                 />
                             </div>
-                            {activeTab !== "master" && <div
-                                className="relative w-full md:w-64"
-                                ref={storeDropdownRef}
-                            >
-                                <button
-                                    onClick={() =>
-                                        setIsStoreDropdownOpen(
-                                            !isStoreDropdownOpen,
-                                        )
-                                    }
-                                    className="flex items-center justify-between w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 py-2.5 pl-4 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#304674] dark:focus:ring-blue-500 shadow-sm text-sm transition-all hover:border-gray-300 dark:hover:border-slate-600"
-                                >
-                                    <span className="truncate pr-2">
-                                        {selectedStore === ""
-                                            ? "Semua Toko"
-                                            : storeOptions.find(
-                                                (s) =>
-                                                    s.id == selectedStore,
-                                            )?.store_name ||
-                                            "Toko Tidak Diketahui"}
-                                    </span>
-                                    <span
-                                        className={`material-symbols-rounded text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isStoreDropdownOpen ? "rotate-180" : ""}`}
-                                    >
-                                        expand_more
-                                    </span>
-                                </button>
-
-                                <AnimatePresence>
-                                    {isStoreDropdownOpen && (
-                                        <motion.div
-                                            initial={{
-                                                opacity: 0,
-                                                y: 10,
-                                                scale: 0.95,
-                                            }}
-                                            animate={{
-                                                opacity: 1,
-                                                y: 0,
-                                                scale: 1,
-                                            }}
-                                            exit={{
-                                                opacity: 0,
-                                                y: 10,
-                                                scale: 0.95,
-                                            }}
-                                            transition={{
-                                                duration: 0.2,
-                                                ease: "easeOut",
-                                            }}
-                                            className="absolute right-0 md:left-0 mt-2 w-full min-w-[240px] bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
-                                        >
-                                            <div className="max-h-64 overflow-y-auto p-2">
-                                                <button
-                                                    onClick={() => {
-                                                        setSelectedStore("");
-                                                        setIsStoreDropdownOpen(false);
-                                                    }}
-                                                    className={`w-full text-left px-3 py-2 text-sm font-medium rounded-xl transition-colors ${selectedStore === ""
-                                                        ? "bg-[#304674] text-white dark:bg-blue-600"
-                                                        : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                                        }`}
-                                                >
-                                                    Semua Toko
-                                                </button>
-                                                {storeOptions.map((store) => (
-                                                    <button
-                                                        key={store.id}
-                                                        onClick={() => {
-                                                            setSelectedStore(store.id);
-                                                            setIsStoreDropdownOpen(false);
-                                                        }}
-                                                        className={`w-full flex items-center justify-between text-left px-3 py-2 mt-1 text-sm font-medium rounded-xl transition-colors ${selectedStore == store.id
-                                                            ? "bg-[#304674] text-white dark:bg-blue-600"
-                                                            : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                                            }`}
-                                                    >
-                                                        <span className="truncate">
-                                                            {store.store_name}
-                                                        </span>
-                                                        <span className="text-[10px] ml-2 px-1.5 py-0.5 rounded-md bg-white/20 dark:bg-black/20 opacity-80 shrink-0">
-                                                            {store.platform}
-                                                        </span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>}
+                            {activeTab !== "master" && (
+                                <FinesheetSelect
+                                    value={selectedStore}
+                                    onChange={setSelectedStore}
+                                    options={[{ value: "", label: "Semua Toko" }, ...storeOptions.map((store) => ({ value: store.id, label: store.store_name, detail: store.platform }))]}
+                                    ariaLabel="Filter toko marketplace"
+                                    icon={Store}
+                                    compact
+                                    className="w-full lg:w-52"
+                                />
+                            )}
                         </div>
                     </div>
 
                     {/* Tabs */}
-                    <div id="product-scroll-top-marker" className="flex space-x-1 overflow-x-auto bg-gray-200/50 dark:bg-slate-800/50 p-1 rounded-xl w-full md:w-fit">
+                    <div id="product-scroll-top-marker" role="group" aria-label="Bagian produk" className="grid grid-cols-2 gap-1 rounded-xl border border-[#dce0e9] bg-[#f3f4f8] p-1 dark:border-[#434b5f] dark:bg-[#2b3243] sm:w-fit">
                         <button
+                            type="button"
+                            aria-pressed={activeTab === "master"}
                             onClick={() => setActiveTab("master")}
-                            className={`shrink-0 px-4 md:px-6 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${activeTab === "master" ? "bg-white dark:bg-slate-700 text-[#304674] dark:text-blue-400 shadow-sm" : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"}`}
+                            className={`min-w-0 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] sm:px-4 flex items-center justify-center gap-2 ${activeTab === "master" ? "bg-white text-[#304674] shadow-sm dark:bg-[#263649] dark:text-[#dbeaf8]" : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"}`}
                         >
-                            <span className="material-symbols-rounded text-[18px]">inventory_2</span>
+                            <Boxes size={16} className="hidden shrink-0 min-[360px]:block" aria-hidden="true" />
                             Produk Master
                         </button>
                         <button
+                            type="button"
+                            aria-pressed={activeTab === "products"}
                             onClick={() => setActiveTab("products")}
-                            className={`shrink-0 px-4 md:px-6 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeTab === "products" ? "bg-white dark:bg-slate-700 text-[#304674] dark:text-blue-400 shadow-sm" : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"}`}
+                            className={`min-w-0 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] sm:px-4 ${activeTab === "products" ? "bg-white text-[#304674] shadow-sm dark:bg-[#263649] dark:text-[#dbeaf8]" : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"}`}
                         >
                             Daftar Produk Marketplace
                         </button>
@@ -685,7 +533,7 @@ export default function ProductList() {
                                 </div>
                             )}
                             {!loading && data?.stores?.length > 0 && (
-                                <div className="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d5e0eb] bg-[#eff4f8] px-3.5 py-3 dark:border-[#344b63] dark:bg-[#263649] sm:px-5">
                                     {marketplaceSelectionMode ? (
                                         <>
                                             <div className="flex flex-wrap items-center gap-3">
@@ -723,7 +571,7 @@ export default function ProductList() {
                                                             selectedMarketplaceProducts,
                                                         )
                                                     }
-                                                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#304674] px-3.5 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-600 dark:hover:bg-blue-700"
+                                                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#304674] px-3.5 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#334b79] dark:hover:bg-[#2c3f66]"
                                                 >
                                                     <PackagePlus size={16} />
                                                     Konversi ({selectedMarketplaceProducts.length})
@@ -756,7 +604,7 @@ export default function ProductList() {
                             )}
                             {/* Store Groups */}
                             {loading ? (
-                                <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
+                                <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800">
                                     <SkeletonTable />
                                 </div>
                             ) : !data?.stores?.length ? (
@@ -770,10 +618,10 @@ export default function ProductList() {
                                     .map((store) => (
                                         <div
                                             key={store.id}
-                                            className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden"
+                                            className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800"
                                         >
                                             {/* Store Header */}
-                                            <div className="bg-gray-50/80 dark:bg-slate-700/50 p-4 border-b border-gray-100 dark:border-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-4 backdrop-blur-sm">
+                                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dce0e9] bg-white px-3.5 py-3.5 dark:border-[#434b5f] dark:bg-slate-800 sm:px-5">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-10 h-10 rounded-lg bg-white dark:bg-slate-800 shadow-sm border border-gray-100 dark:border-slate-600 flex items-center justify-center">
                                                         <PlatformIcon
@@ -781,11 +629,11 @@ export default function ProductList() {
                                                         />
                                                     </div>
                                                     <div>
-                                                        <h2 className="font-bold text-gray-800 dark:text-white text-lg">
+                                                        <h2 className="break-words text-sm font-bold text-[#304674] dark:text-[#c6d6ed]">
                                                             {store.store_name ||
                                                                 "Unknown Store"}
                                                         </h2>
-                                                        <span className="text-xs font-medium text-gray-500 dark:text-slate-400 bg-gray-200 dark:bg-slate-600 px-2 py-0.5 rounded-full">
+                                                        <span className="text-xs font-semibold text-[#476883] dark:text-[#b9d3e8]">
                                                             {store.platform}
                                                         </span>
                                                     </div>
@@ -853,33 +701,33 @@ export default function ProductList() {
                                                     return (
                                                         <>
                                                             {/* Desktop Table */}
-                                                            <div id={store.id === visibleStores[0]?.id ? "tour-product-table" : undefined} className="hidden md:block overflow-x-auto">
-                                                                <table className="w-full text-left text-sm text-gray-600 dark:text-slate-300">
-                                                                    <thead className="bg-white dark:bg-slate-800 border-b border-gray-100 dark:border-slate-700 text-xs uppercase text-gray-400 dark:text-slate-500 font-semibold sticky top-0 z-10">
+                                                            <div id={store.id === visibleStores[0]?.id ? "tour-product-table" : undefined} className="hidden overflow-x-auto overscroll-x-contain md:block">
+                                                                <table className="w-full min-w-[900px] text-left text-sm text-slate-600 dark:text-slate-300">
+                                                                    <thead className="sticky top-0 z-10 border-b border-[#dce0e9] bg-[#f3f4f8] text-xs font-semibold text-[#38465f] dark:border-[#434b5f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
                                                                         <tr>
-                                                                            <th className="px-6 py-4 w-10"></th>
-                                                                            <th className="px-6 py-4 w-24"></th>
-                                                                            <th className="px-6 py-4 w-1/4">
-                                                                                Product Info
+                                                                            <th scope="col" className="px-6 py-4 w-10"></th>
+                                                                            <th scope="col" className="px-6 py-4 w-24"></th>
+                                                                            <th scope="col" className="px-6 py-4 w-1/4">
+                                                                                Detail Produk
                                                                             </th>
-                                                                            <th className="px-6 py-4 text-center">
-                                                                                Stock
+                                                                            <th scope="col" className="px-6 py-4 text-center">
+                                                                                Stok
                                                                             </th>
-                                                                            <th className="px-6 py-4">
-                                                                                Price
+                                                                            <th scope="col" className="px-6 py-4">
+                                                                                Harga
                                                                             </th>
-                                                                            <th className="px-6 py-4 w-72 text-left">
+                                                                            <th scope="col" className="px-6 py-4 w-72 text-left">
                                                                                 HPP (Modal)
                                                                             </th>
-                                                                            <th className="px-6 py-4 w-52 text-left">
+                                                                            <th scope="col" className="px-6 py-4 w-52 text-left">
                                                                                 Supplier
                                                                             </th>
-                                                                            <th className="px-6 py-4 w-40 text-left">
+                                                                            <th scope="col" className="px-6 py-4 w-40 text-left">
                                                                                 Produk Master
                                                                             </th>
                                                                         </tr>
                                                                     </thead>
-                                                                    <tbody className="divide-y divide-gray-50 dark:divide-slate-700/50">
+                                                                    <tbody className="divide-y divide-[#e6ecf3] dark:divide-[#354257]">
                                                                         {paginatedProducts.map(
                                                                             (product) => {
                                                                                 const variants =
@@ -1010,7 +858,7 @@ export default function ProductList() {
                                                                                             product.id
                                                                                         }
                                                                                     >
-                                                                                        <tr className={`group transition-colors ${isSelected ? "bg-blue-50/70 dark:bg-blue-500/10" : "hover:bg-gray-50/50 dark:hover:bg-slate-700/30"}`}>
+                                                                                        <tr className={`group transition-colors ${isSelected ? "bg-[#eff4f8] dark:bg-[#263649]" : "hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243]"}`}>
                                                                                             <td className="px-6 py-4 align-top">
                                                                                                 <div className="flex items-center gap-2">
                                                                                                     {marketplaceSelectionMode && (
@@ -1050,7 +898,7 @@ export default function ProductList() {
                                                                                                         alt=""
                                                                                                     />
                                                                                                 ) : (
-                                                                                                    <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-slate-700 flex items-center justify-center">
+                                                                                                    <div className="w-12 h-12 shrink-0 rounded-lg bg-[#eff4f8] dark:bg-[#263649] flex items-center justify-center">
                                                                                                         <span className="material-symbols-rounded text-gray-300 dark:text-slate-500">
                                                                                                             image
                                                                                                         </span>
@@ -1168,7 +1016,7 @@ export default function ProductList() {
                                                                                                 <button
                                                                                                     type="button"
                                                                                                     onClick={() => openSupplierModal(product)}
-                                                                                                    className={`inline-flex max-w-44 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${product.supplier_name ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300"}`}
+                                                                                                    className={`inline-flex max-w-44 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${product.supplier_name ? "bg-[#eff4f8] text-[#304674] hover:bg-[#e1eaf3] dark:bg-[#263649] dark:text-[#dbeaf8]" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300"}`}
                                                                                                     title={product.supplier_name || "Atur supplier"}
                                                                                                 >
                                                                                                     <span className="material-symbols-rounded text-[15px]">local_shipping</span>
@@ -1191,7 +1039,7 @@ export default function ProductList() {
                                                                                             ] && (
                                                                                                 <tr
                                                                                                     key={`${product.id}-detail`}
-                                                                                                    className="bg-gray-50/50 dark:bg-slate-900/30"
+                                                                                                    className="bg-[#f3f4f8] dark:bg-[#2b3243]"
                                                                                                 >
                                                                                                     <td
                                                                                                         colSpan={
@@ -1199,7 +1047,7 @@ export default function ProductList() {
                                                                                                         }
                                                                                                         className="px-6 py-4"
                                                                                                     >
-                                                                                                        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 shadow-sm ml-10">
+                                                                                                        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-3 sm:p-4">
                                                                                                             <h4 className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">
                                                                                                                 Detail
                                                                                                                 Varian
@@ -1209,19 +1057,19 @@ export default function ProductList() {
                                                                                                                 <table className="w-full text-left text-sm">
                                                                                                                     <thead className="text-xs uppercase text-gray-400 dark:text-slate-500 border-b border-gray-100 dark:border-slate-700">
                                                                                                                         <tr>
-                                                                                                                            <th className="pb-3 w-16"></th>
-                                                                                                                            <th className="pb-3 w-1/3">
+                                                                                                                            <th scope="col" className="pb-3 w-16"></th>
+                                                                                                                            <th scope="col" className="pb-3 w-1/3">
                                                                                                                                 Varian
                                                                                                                                 /
                                                                                                                                 SKU
                                                                                                                             </th>
-                                                                                                                            <th className="pb-3 text-center">
-                                                                                                                                Stock
+                                                                                                                            <th scope="col" className="pb-3 text-center">
+                                                                                                                                Stok
                                                                                                                             </th>
-                                                                                                                            <th className="pb-3">
-                                                                                                                                Price
+                                                                                                                            <th scope="col" className="pb-3">
+                                                                                                                                Harga
                                                                                                                             </th>
-                                                                                                                            <th className="pb-3 w-52">
+                                                                                                                            <th scope="col" className="pb-3 w-52">
                                                                                                                                 HPP
                                                                                                                                 (Modal)
                                                                                                                             </th>
@@ -1236,7 +1084,7 @@ export default function ProductList() {
                                                                                                                                     key={
                                                                                                                                         variant.id
                                                                                                                                     }
-                                                                                                                                    className="hover:bg-gray-50/50 dark:hover:bg-slate-700/30 transition-colors"
+                                                                                                                                    className="hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243] transition-colors"
                                                                                                                                 >
                                                                                                                                     <td className="px-6 py-4 align-top w-32">
                                                                                                                                         {product.image ||
@@ -1324,7 +1172,7 @@ export default function ProductList() {
                                                             </div>
 
                                                             {/* Mobile Cards */}
-                                                            <div id={store.id === visibleStores[0]?.id ? "tour-product-cards" : undefined} className="space-y-3 bg-slate-100/80 p-3 md:hidden dark:bg-slate-900/50">
+                                                            <div id={store.id === visibleStores[0]?.id ? "tour-product-cards" : undefined} className="space-y-3 bg-[#f3f4f8] p-3 md:hidden dark:bg-[#2b3243]">
                                                                 {paginatedProducts.map(
                                                                     (product) => {
                                                                         const variants =
@@ -1451,7 +1299,7 @@ export default function ProductList() {
                                                                                 key={
                                                                                     product.id
                                                                                 }
-                                                                                className={`relative overflow-hidden rounded-lg border bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.10)] dark:bg-slate-800 ${isSelected ? "border-blue-400 ring-2 ring-blue-100 dark:border-blue-500 dark:ring-blue-500/15" : "border-slate-300 dark:border-slate-700"}`}
+                                                                                className={`relative min-w-0 overflow-hidden rounded-xl border bg-white p-3.5 dark:bg-slate-800 ${isSelected ? "border-[#6b92b2] ring-1 ring-[#6b92b2]/30 dark:border-[#526689]" : "border-[#dce0e9] dark:border-[#434b5f]"}`}
                                                                             >
                                                                                 <div className="flex gap-4">
                                                                                     {marketplaceSelectionMode && (
@@ -1475,14 +1323,14 @@ export default function ProductList() {
                                                                                             alt=""
                                                                                         />
                                                                                     ) : (
-                                                                                        <div className="w-16 h-16 rounded-lg bg-gray-100 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                                                                                        <div className="w-14 h-14 rounded-lg bg-[#eff4f8] dark:bg-[#263649] flex items-center justify-center shrink-0">
                                                                                             <span className="material-symbols-rounded text-gray-300 dark:text-slate-500">
                                                                                                 image
                                                                                             </span>
                                                                                         </div>
                                                                                     )}
                                                                                     <div className="flex-1 min-w-0">
-                                                                                        <h3 className="text-sm font-bold text-gray-800 dark:text-white leading-tight line-clamp-2">
+                                                                                        <h3 className="text-sm font-bold text-[#304674] dark:text-[#dbeaf8] leading-tight line-clamp-2">
                                                                                             {
                                                                                                 product.product_name
                                                                                             }
@@ -1542,7 +1390,7 @@ export default function ProductList() {
                                                                                                     Total
                                                                                                 </p>
                                                                                                 <span
-                                                                                                    className={`text-[10px] px-1.5 py-0.5 rounded font-medium mt-1 inline-block truncate max-w-full ${totalStock > 0 ? "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-rose-100 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400"}`}
+                                                                                                    className={`text-[10px] px-1.5 py-0.5 rounded font-medium mt-1 inline-block truncate max-w-full ${totalStock > 0 ? "text-[#304674] dark:text-[#dbeaf8]" : "text-rose-700 dark:text-rose-300"}`}
                                                                                                 >
                                                                                                     {
                                                                                                         totalStock
@@ -1554,7 +1402,7 @@ export default function ProductList() {
                                                                                         <button
                                                                                             type="button"
                                                                                             onClick={() => openSupplierModal(product)}
-                                                                                            className={`mt-3 flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs font-semibold ${product.supplier_name ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-700/40 dark:text-slate-300"}`}
+                                                                                            className={`mt-3 flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs font-semibold ${product.supplier_name ? "border-[#d5e0eb] bg-[#eff4f8] text-[#304674] dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8]" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-700/40 dark:text-slate-300"}`}
                                                                                         >
                                                                                             <span className="inline-flex items-center gap-1.5"><span className="material-symbols-rounded text-base">local_shipping</span>Supplier</span>
                                                                                             <span className="max-w-[55%] truncate">{product.supplier_name || "Belum ditentukan"}</span>
@@ -1645,7 +1493,7 @@ export default function ProductList() {
                                                                                                                     </p>
                                                                                                                 </div>
                                                                                                                 <span
-                                                                                                                    className={`text-[10px] px-2 py-0.5 rounded ${variant.stock > 0 ? "bg-green-100 dark:bg-green-500/10 text-green-700 dark:text-green-400" : "bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400"}`}
+                                                                                                                    className={`text-[10px] px-2 py-0.5 rounded ${variant.stock > 0 ? "text-[#304674] dark:text-[#dbeaf8]" : "text-rose-700 dark:text-rose-300"}`}
                                                                                                                 >
                                                                                                                     Stok:{" "}
                                                                                                                     {
@@ -1688,8 +1536,8 @@ export default function ProductList() {
                                                             </div>
 
                                                             {/* Pagination Controls */}
-                                                            <div className="px-6 py-4 border-t border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-                                                                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                                                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dce0e9] bg-[#f3f4f8] px-3.5 py-3 dark:border-[#434b5f] dark:bg-[#2b3243] sm:px-5">
+                                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
                                                                     <div className="flex items-center gap-1">
                                                                         <span className="text-sm text-gray-500 dark:text-slate-400">
                                                                             Tampilkan

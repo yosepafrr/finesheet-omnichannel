@@ -90,7 +90,7 @@ class GoogleLoginTest extends TestCase
     public function test_new_google_account_has_required_verified_email_and_can_set_password(): void
     {
         $this->mockGoogle();
-        $this->withSession(['google_context' => $this->context('login')])->get('/auth/google/callback?code=test')->assertRedirect('/#/dashboard');
+        $this->withSession(['google_context' => $this->context('login')])->get('/auth/google/callback?code=test')->assertRedirect('/dashboard');
         $user = User::where('email', 'google@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($user);
         $this->assertFalse($user->password_login_enabled);
@@ -115,7 +115,7 @@ class GoogleLoginTest extends TestCase
     {
         $user = $this->linkedUser();
         $this->mockGoogle('google-123', 'changed@example.com');
-        $this->withSession(['google_context' => $this->context('login')])->get('/auth/google/callback?code=test')->assertRedirect('/#/dashboard');
+        $this->withSession(['google_context' => $this->context('login')])->get('/auth/google/callback?code=test')->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
         $this->assertSame('google@example.com', $user->fresh()->email);
     }
@@ -126,7 +126,7 @@ class GoogleLoginTest extends TestCase
         $profile = $user->accessProfiles()->create(['name' => 'Operator', 'layout' => 'order_operations', 'permissions' => ['orders.view'], 'is_active' => true]);
         $this->mockGoogle();
         $this->withSession(['google_context' => $this->context('login'), 'active_access_profile_id' => $profile->id])
-            ->get('/auth/google/callback?code=test')->assertRedirect('/#/dashboard');
+            ->get('/auth/google/callback?code=test')->assertRedirect('/dashboard');
         $this->getJson('/api/access/context')->assertOk()->assertJsonPath('is_owner_mode', false);
     }
 
@@ -135,7 +135,7 @@ class GoogleLoginTest extends TestCase
         $user = User::factory()->create();
         $this->mockGoogle();
         $this->actingAs($user)->withSession(['google_context' => $this->context('link', $user)])
-            ->get('/auth/google/callback?code=test')->assertRedirect('/#/profile?google_success=1');
+            ->get('/auth/google/callback?code=test')->assertRedirect('/profile?google_success=1');
         $this->assertSame('google-123', $user->fresh()->google_id);
         $other = User::factory()->create();
         $this->actingAs($other)->withSession(['google_context' => $this->context('link', $other)])

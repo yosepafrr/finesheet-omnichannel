@@ -44,7 +44,7 @@ class TikTokController extends Controller
         if (! $code) {
             Log::error('TikTok Callback error: No authorization code received');
 
-            return redirect('/#/stores')->with('error', 'Gagal mendapatkan otorisasi dari TikTok.');
+            return redirect('/stores')->with('error', 'Gagal mendapatkan otorisasi dari TikTok.');
         }
 
         $tokenData = $tiktok->getAccessToken($code);
@@ -52,7 +52,7 @@ class TikTokController extends Controller
         if (empty($tokenData['data']['access_token'])) {
             Log::error('TikTok - Token fetch failed', ['response' => $tokenData]);
 
-            return redirect('/#/stores')->with('error', 'Gagal mendapatkan akses token dari TikTok.');
+            return redirect('/stores')->with('error', 'Gagal mendapatkan akses token dari TikTok.');
         }
 
         $data = $tokenData['data'];
@@ -67,7 +67,7 @@ class TikTokController extends Controller
         if (empty($shopList)) {
             Log::warning('TikTok - Authorized shop list is empty', ['response' => $shopInfo]);
 
-            return redirect('/#/stores')->with('error', 'Toko TikTok tidak ditemukan (atau tidak ada otorisasi).');
+            return redirect('/stores')->with('error', 'Toko TikTok tidak ditemukan (atau tidak ada otorisasi).');
         }
 
         // Take the first authorized shop
@@ -93,7 +93,7 @@ class TikTokController extends Controller
         SyncTiktokProductJob::dispatch($store->id)->onQueue('products');
         $initialOrderSync->dispatch($store);
 
-        return redirect('/#/stores')->with('success', 'Toko TikTok berhasil terhubung. Sinkronisasi awal sedang berjalan di latar belakang.');
+        return redirect('/stores')->with('success', 'Toko TikTok berhasil terhubung. Sinkronisasi awal sedang berjalan di latar belakang.');
     }
 
     public function syncProducts($store, TiktokService $tiktok)

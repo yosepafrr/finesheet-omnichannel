@@ -14,8 +14,7 @@
         .size-a6 { width: 105mm; min-height: 148mm; }
         .size-a4 { width: 210mm; min-height: 297mm; }
         .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 6mm; border-bottom: 2px solid #172033; }
-        .brand { font-size: 20px; font-weight: 800; letter-spacing: .2px; }
-        .brand span { font-weight: 400; }
+        .brand { display: block; width: 30mm; height: auto; }
         .platform { margin-top: 4px; color: #475569; font-size: 10px; font-weight: 700; text-transform: uppercase; }
         .route { text-align: right; }
         .route strong { display: block; max-width: 70mm; font-size: 13px; }
@@ -61,7 +60,7 @@
     @if ($combined && ($showLabel || $showPacking))
         <main class="sheet size-{{ $labelSize }} page-{{ $labelSize }}">
             <header class="header">
-                <div><div class="brand"><span>fine</span>sheet</div><div class="platform">{{ $order->platform }} &middot; {{ $order->store?->store_name }}</div></div>
+                <div><x-application-logo class="brand" /><div class="platform">{{ $order->platform }} &middot; {{ $order->store?->store_name }}</div></div>
                 <div class="route"><small>Kurir</small><strong>{{ $shipping['shipping_provider'] }}</strong></div>
             </header>
             @if ($showLabel)
@@ -78,7 +77,7 @@
     @else
         @if ($showLabel)
             <main class="sheet size-{{ $labelSize }} page-{{ $labelSize }}">
-                <header class="header"><div><div class="brand"><span>fine</span>sheet</div><div class="platform">{{ $order->platform }} &middot; {{ $order->store?->store_name }}</div></div><div class="route"><small>Kurir</small><strong>{{ $shipping['shipping_provider'] }}</strong></div></header>
+                <header class="header"><div><x-application-logo class="brand" /><div class="platform">{{ $order->platform }} &middot; {{ $order->store?->store_name }}</div></div><div class="route"><small>Kurir</small><strong>{{ $shipping['shipping_provider'] }}</strong></div></header>
                 <section class="block"><div class="eyebrow">Penerima</div><div class="recipient">{{ $shipping['recipient_name'] }}</div><div class="address">{{ $shipping['recipient_phone'] }}<br>{{ $shipping['recipient_address'] }}</div></section>
                 <section class="meta"><div><span class="eyebrow">Nomor pesanan</span><strong class="order-number">{{ $order->order_sn }}</strong></div><div><span class="eyebrow">Nomor resi</span><strong class="order-number">{{ $shipping['tracking_number'] }}</strong></div></section>
                 <aside class="notice"><strong>Catatan untuk penerima</strong>Mohon rekam video unboxing tanpa jeda sejak paket masih tersegel.</aside>
@@ -87,7 +86,7 @@
         @endif
         @if ($showPacking)
             <main class="sheet size-{{ $packingSize }} page-{{ $packingSize }}">
-                <header class="header"><div><div class="brand"><span>fine</span>sheet</div><div class="platform">{{ $order->store?->store_name }}</div></div><div class="route"><small>Pesanan</small><strong>{{ $order->order_sn }}</strong></div></header>
+                <header class="header"><div><x-application-logo class="brand" /><div class="platform">{{ $order->store?->store_name }}</div></div><div class="route"><small>Pesanan</small><strong>{{ $order->order_sn }}</strong></div></header>
                 <div class="document-title">Daftar pengemasan</div>
                 @include('shipping-labels.partials.product-table')
             </main>

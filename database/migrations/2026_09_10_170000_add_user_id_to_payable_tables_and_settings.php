@@ -54,7 +54,7 @@ return new class extends Migration
             }
         }
 
-        // 5. Backfill existing data to user_id = 1 (yosepafrr)
+        // 5. Backfill existing data to user_id = 1.
         // Check if user 1 exists, otherwise fallback to first user
         $firstUser = DB::table('users')->where('id', 1)->first() ?? DB::table('users')->first();
         if ($firstUser) {

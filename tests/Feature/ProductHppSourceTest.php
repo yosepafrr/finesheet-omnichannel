@@ -25,6 +25,7 @@ use App\Services\ProductHppService;
 use App\Services\ShopeeEscrowReturnService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProductHppSourceTest extends TestCase
@@ -993,6 +994,93 @@ class ProductHppSourceTest extends TestCase
         $payable->recordCancellationEvent($order->fresh(['orderProducts', 'store']));
 
         $this->assertDatabaseMissing('payable_events', ['source_id' => $order->order_sn]);
+    }
+
+    #[DataProvider('marketplaceCancellationCases')]
+    public function test_cancellation_reconciles_only_previously_booked_or_ready_orders(
+        string $cancelSource,
+        string $cancelDate,
+        bool $booked,
+        bool $hasReadyTimestamp,
+        ?string $expectedType,
+    ): void {
+        [$product, $variant, , $user] = $this->createLinkedVariant(25000, 25000);
+        $supplier = Supplier::create([
+            'user_id' => $user->id,
+            'name' => 'Supplier Pembatalan',
+            'period_length_days' => 10,
+            'first_period_start' => '2026-11-01 00:00:00',
+        ]);
+        SupplierProductMapping::create([
+            'user_id' => $user->id,
+            'supplier_id' => $supplier->id,
+            'sku' => $variant->model_sku,
+            'product_id' => $product->id,
+            'platform_product_id' => (string) $product->product_id,
+        ]);
+
+        $order = Order::withoutEvents(fn () => Order::create([
+            'store_id' => $product->store_id,
+            'platform' => 'Tiktokshop',
+            'order_sn' => 'MARKETPLACE-CANCEL-CASE',
+            'order_status' => $booked ? 'AWAITING_SHIPMENT' : 'UNPAID',
+            'order_time' => '2026-11-09 10:00:00',
+            'ready_to_ship_at' => $hasReadyTimestamp ? '2026-11-09 11:00:00' : null,
+        ]));
+        OrderProduct::create([
+            'order_id' => $order->id,
+            'product_id' => $product->product_id,
+            'product_name' => $product->product_name,
+            'model_name' => $variant->model_name,
+            'platform_variant_id' => $variant->model_id,
+            'sku' => $variant->model_sku,
+            'quantity_purchased' => 1,
+            'price' => 50000,
+        ]);
+
+        if ($booked) {
+            $order->update(['order_status' => 'IN_CANCEL', 'cancel_source' => $cancelSource]);
+            $this->assertNull($order->fresh()->cancelled_at);
+            $this->assertSame(['CREATE_ORDER'], PayableEvent::where('source_id', $order->order_sn)->pluck('source_type')->all());
+        }
+
+        $order->update(['order_status' => 'CANCELLED', 'cancel_source' => $cancelSource, 'cancelled_at' => $cancelDate]);
+        $payable = app(PayableService::class);
+        $payable->recordOrderEvent($order->fresh());
+        $payable->recordCancellationEvent($order->fresh());
+
+        $events = PayableEvent::query()->where('source_id', $order->order_sn)->with('period')->get()->keyBy('source_type');
+        if ($expectedType === null) {
+            $this->assertCount(0, $events);
+
+            return;
+        }
+
+        $this->assertCount(2, $events);
+        $this->assertSame('2026-11-01', $events['CREATE_ORDER']->period->start_date->toDateString());
+        $this->assertSame('25000.00', $events['CREATE_ORDER']->amount);
+        $adjustment = $events[$expectedType];
+        $this->assertSame('-25000.00', $adjustment->amount);
+        $this->assertSame('2026-11-11', $adjustment->period->start_date->toDateString());
+        $this->assertSame($events['CREATE_ORDER']->payable_period_id, $adjustment->original_period_id);
+        $this->assertSame($cancelDate, $adjustment->event_date->toDateTimeString());
+
+        $this->actingAs($user)
+            ->getJson('/api/payable/periods/'.$events['CREATE_ORDER']->payable_period_id.'/details')
+            ->assertOk()->assertJsonPath('data.events.0.has_post_shipment_adjustment', true);
+        $this->getJson('/api/payable/periods/'.$adjustment->payable_period_id.'/details')
+            ->assertOk()->assertJsonPath('data.events.0.source_type', $expectedType);
+    }
+
+    public static function marketplaceCancellationCases(): array
+    {
+        return [
+            'buyer cancels before shipping in next period' => ['BUYER', '2026-11-12 10:00:00', true, false, 'BUYER_CANCEL'],
+            'seller cancels for another reason' => ['SELLER', '2026-11-12 10:00:00', true, false, 'ORDER_CANCEL'],
+            'same-period cancellation' => ['BUYER', '2026-11-10 10:00:00', true, false, null],
+            'order cancelled before it was payable' => ['BUYER', '2026-11-12 10:00:00', false, false, null],
+            'historical cancellation with marketplace readiness' => ['BUYER', '2026-11-12 10:00:00', false, true, 'BUYER_CANCEL'],
+        ];
     }
 
     private function createLinkedVariant(int $localHpp, int $masterHpp): array

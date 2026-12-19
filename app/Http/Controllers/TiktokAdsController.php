@@ -25,7 +25,7 @@ class TiktokAdsController extends Controller
         TiktokAdsOAuthService $oauth,
     ): RedirectResponse {
         if (! $oauth->isConfigured()) {
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'error',
                 'Konfigurasi TikTok Ads belum lengkap atau aplikasi masih menunggu approval.',
             );
@@ -45,7 +45,7 @@ class TiktokAdsController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'error',
                 'Otorisasi TikTok Ads belum dapat dimulai. Periksa konfigurasi aplikasi.',
             );
@@ -65,7 +65,7 @@ class TiktokAdsController extends Controller
                 'has_state' => $state !== '',
             ]);
 
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'error',
                 'Sesi otorisasi TikTok Ads tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
             );
@@ -82,7 +82,7 @@ class TiktokAdsController extends Controller
                 'description' => $request->query('error_description'),
             ]);
 
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'error',
                 'Otorisasi TikTok Ads dibatalkan atau kode otorisasi tidak diterima.',
             );
@@ -163,7 +163,7 @@ class TiktokAdsController extends Controller
                 'advertiser_count' => $accountCount,
             ]);
 
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'success',
                 "TikTok Ads berhasil terhubung ({$accountCount} akun iklan).",
             );
@@ -180,7 +180,7 @@ class TiktokAdsController extends Controller
                     'last_error' => Str::limit($exception->getMessage(), 1000),
                 ]);
 
-            return redirect('/#/profit-tracker')->with(
+            return redirect('/profit-tracker')->with(
                 'error',
                 'Otorisasi TikTok Ads gagal diproses: '.$exception->getMessage(),
             );

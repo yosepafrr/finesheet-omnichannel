@@ -7,6 +7,7 @@ import SupplierAssignmentModal from "./SupplierAssignmentModal";
 import SupplierSelect from "./SupplierSelect";
 import ClusterMultiSelect from "./ClusterMultiSelect";
 import { useAccess } from "../contexts/AccessContext";
+import { navigate } from "../navigation";
 import FinesheetSelect from "./ui/FinesheetSelect";
 
 const EMPTY_FORM = {
@@ -61,7 +62,7 @@ function rowPayload(row, overrides = {}) {
 
 function BundleBadge({ compact = false }) {
     return (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-[#604d37] dark:text-[#f2e6d3]">
             <span className="material-symbols-rounded text-[13px]">package_2</span>
             {!compact && "Bundle"}
         </span>
@@ -111,8 +112,12 @@ function BundleContents({ row, mobile = false }) {
 }
 
 function AvailableStockLink({ row, align = "right", compact = false }) {
+    const access = useAccess();
     const available = Number(row.available_stock ?? row.stock ?? 0);
-    const href = `#/stock-management?product=${encodeURIComponent(row.master_product_id)}&variant=${encodeURIComponent(row.id)}`;
+    if (!canBrowseStock(access, row)) {
+        return <span className="font-bold tabular-nums text-slate-700 dark:text-slate-200">{available.toLocaleString("id-ID")}</span>;
+    }
+    const href = `/stock-management?product=${encodeURIComponent(row.master_product_id)}&variant=${encodeURIComponent(row.id)}`;
     const label = `Buka Stock Management untuk SKU ${String(row.sku || "").toUpperCase()}`;
 
     return (
@@ -120,20 +125,23 @@ function AvailableStockLink({ row, align = "right", compact = false }) {
             href={href}
             title={label}
             aria-label={label}
-            className={`${align === "right" ? "ml-auto" : "mr-auto"} group/stock inline-flex min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm transition-all hover:border-[#304674]/40 hover:bg-blue-50 hover:shadow focus:outline-none focus:ring-2 focus:ring-[#304674]/30 dark:border-slate-600 dark:bg-slate-800 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/10`}
+            className={`${align === "right" ? "ml-auto" : "mr-auto"} group/stock inline-flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-0.5 transition-colors hover:bg-[#e1eaf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:hover:bg-[#2c3f54]`}
         >
             <span className="flex min-w-0 flex-col items-start leading-none">
-                <span className="mb-1 text-[9px] font-semibold uppercase text-slate-400">Stock Management</span>
                 <span className="flex items-baseline gap-1.5">
                 <span className={`${compact ? "text-xl" : "text-base"} font-extrabold tabular-nums text-[#304674] dark:text-blue-300`}>
                     {available.toLocaleString("id-ID")}
                 </span>
-                <span className="text-[10px] font-semibold uppercase text-slate-400">Available</span>
                 </span>
             </span>
             <span className="material-symbols-rounded text-[17px] text-slate-400 transition-transform group-hover/stock:translate-x-0.5 group-hover/stock:text-[#304674] dark:group-hover/stock:text-blue-300">arrow_forward</span>
         </a>
     );
+}
+
+function canBrowseStock(access, row) {
+    const profiles = access.active_profile?.stock_scope?.profile_ids;
+    return access.can("stock.skus.view") && (profiles == null || profiles.includes(Number(row.stock_profile_id ?? 0)));
 }
 
 function useModalScrollLock(onClose) {
@@ -175,25 +183,25 @@ function ProductImage({ row, size = "md" }) {
 function SyncStatus({ row, compact = false }) {
     const statuses = row.stores?.map((store) => store.status) || [];
     let label = "Belum terhubung";
-    let style = "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300";
+    let style = "text-slate-600 dark:text-slate-300";
     let icon = "link_off";
 
     if (statuses.includes("failed")) {
         label = "Ada yang gagal";
-        style = "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300";
+        style = "rounded-sm bg-rose-50 px-1.5 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300";
         icon = "error";
     } else if (statuses.includes("pending")) {
         label = "Sedang dikirim";
-        style = "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300";
+        style = "text-[#304674] dark:text-[#dbeaf8]";
         icon = "sync";
     } else if (row.stores_count > 0) {
         label = `${row.stores_count} toko`;
-        style = "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
+        style = "text-emerald-700 dark:text-emerald-300";
         icon = "check_circle";
     }
 
     return (
-        <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${style}`}>
+        <span className={`inline-flex max-w-full items-center gap-1.5 py-0.5 text-xs font-semibold ${style}`}>
             <span className={`material-symbols-rounded text-[15px] ${statuses.includes("pending") ? "animate-spin" : ""}`}>{icon}</span>
             {!compact && label}
             {compact && row.stores_count}
@@ -204,7 +212,7 @@ function SyncStatus({ row, compact = false }) {
 function MatchStatus({ row }) {
     if (row.same_sku_across_stores) {
         return (
-            <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+            <span className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-xs font-semibold text-[#304674] dark:text-[#dbeaf8]">
                 <span className="material-symbols-rounded text-[15px]">join_inner</span>
                 Sama di {row.stores_count} toko
             </span>
@@ -219,6 +227,7 @@ function MatchStatus({ row }) {
 }
 
 function ActionMenu({ row, onEdit, onCopy, onEditStock, onEditHpp, onSupplier, onDelete, onPush, permissions }) {
+    const access = useAccess();
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState({ left: 0, top: 0 });
     const buttonRef = useRef(null);
@@ -287,7 +296,7 @@ function ActionMenu({ row, onEdit, onCopy, onEditStock, onEditHpp, onSupplier, o
                             <span className="material-symbols-rounded text-lg">content_copy</span>
                             Salin sebagai baru
                         </button>}
-                        {permissions.stock && !row.is_bundle && <button type="button" onClick={() => { setOpen(false); onEditStock(row); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
+                        {permissions.stock && canBrowseStock(access, row) && !row.is_bundle && <button type="button" onClick={() => { setOpen(false); onEditStock(row); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
                             <span className="material-symbols-rounded text-lg">inventory</span>
                             Stock Management
                         </button>}
@@ -1012,31 +1021,7 @@ function SelectionCheckbox({ checked, indeterminate = false, onChange, label }) 
 }
 
 function PageSizeDropdown({ value, onChange }) {
-    const [open, setOpen] = useState(false);
-    const ref = useRef(null);
-
-    useEffect(() => {
-        const close = (event) => {
-            if (!ref.current?.contains(event.target)) setOpen(false);
-        };
-        document.addEventListener("mousedown", close);
-        return () => document.removeEventListener("mousedown", close);
-    }, []);
-
-    return (
-        <div ref={ref} className="relative">
-            <button type="button" onClick={() => setOpen((current) => !current)} className="inline-flex h-9 min-w-16 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" aria-expanded={open}>
-                {value}<span className="material-symbols-rounded text-lg">expand_more</span>
-            </button>
-            {open && (
-                <div className="absolute bottom-full left-0 z-20 mb-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-                    {[30, 50, 100].map((option) => (
-                        <button key={option} type="button" onClick={() => { onChange(option); setOpen(false); }} className={`block w-full px-3 py-2 text-left text-sm ${option === value ? "bg-slate-100 font-bold text-[#304674] dark:bg-slate-700 dark:text-blue-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"}`}>{option}</button>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
+    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah SKU master per halaman" icon="format_list_numbered" compact className="w-40" menuMinWidth={144} />;
 }
 
 function LoadingRows() {
@@ -1052,6 +1037,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
     const actionPermissions = {
         edit: access.can("products.edit"),
         stock: access.can("products.stock.manage"),
+        classify: access.can("stock.profiles.assign"),
         hpp: access.can("products.hpp.edit"),
         supplier: access.can("products.supplier.manage"),
     };
@@ -1420,9 +1406,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
     };
 
     const openDetail = (productId) => {
-        const detailUrl = new URL(window.location.href);
-        detailUrl.hash = `/products/master/${encodeURIComponent(productId)}`;
-        window.open(detailUrl.toString(), "_blank", "noopener,noreferrer");
+        window.open(`/products/master/${encodeURIComponent(productId)}`, "_blank", "noopener,noreferrer");
     };
 
     const handleProductClick = (row) => {
@@ -1442,9 +1426,9 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3.5 dark:border-slate-700 dark:bg-slate-800 sm:px-5">
                 <div>
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">Master Produk</h2>
+                    <h2 className="text-sm font-bold text-[#304674] dark:text-[#c6d6ed]">Master Produk</h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400">{meta.total || 0} SKU dikelola</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -1452,7 +1436,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                         <span className="material-symbols-rounded text-lg">{bulkMode ? "close" : "checklist"}</span>
                         {bulkMode ? "Selesai" : "Aksi Massal"}
                     </button>}
-                    {actionPermissions.edit && <button type="button" onClick={() => setModal({ open: true, row: null, preset: null })} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#243558] dark:bg-blue-600 dark:hover:bg-blue-700">
+                    {actionPermissions.edit && <button type="button" onClick={() => setModal({ open: true, row: null, preset: null })} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#243558] dark:bg-[#334b79] dark:hover:bg-[#2c3f66]">
                         <span className="material-symbols-rounded text-lg">add</span>
                         Tambah Master Produk
                     </button>}
@@ -1488,7 +1472,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
             {error && <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300"><span>{error}</span><button type="button" onClick={() => setError("")} className="material-symbols-rounded">close</button></div>}
 
             {bulkMode && selectedRows.length > 0 && (
-                <div className="flex flex-col gap-3 border-y border-blue-200 bg-blue-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-blue-500/20 dark:bg-blue-500/5">
+                <div className="flex flex-col gap-3 rounded-xl border border-[#d5e0eb] bg-[#eff4f8] px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#344b63] dark:bg-[#263649]">
                     <div className="flex items-center gap-3">
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#304674] text-white"><span className="material-symbols-rounded text-lg">checklist</span></span>
                         <div>
@@ -1497,6 +1481,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:flex">
+                        {actionPermissions.classify && <button type="button" disabled={selectedIds.size > 100} title="Maksimal 100 SKU per perubahan profil" onClick={() => navigate(`/stock-management?assign=${[...selectedIds].join(",")}`)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">Ubah Profil Stok</button>}
                         {actionPermissions.stock && <button type="button" disabled={bulkBusy} onClick={bulkPush} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[#304674] hover:text-[#304674] disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                             <span className={`material-symbols-rounded text-lg ${bulkBusy ? "animate-spin" : ""}`}>{bulkBusy ? "progress_activity" : "sync"}</span><span>Sinkronkan</span>
                         </button>}
@@ -1513,7 +1498,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-2 border-y border-slate-200 bg-slate-50/70 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#dce0e9] bg-[#f3f4f8] px-3.5 py-3 sm:grid-cols-2 sm:px-5 lg:grid-cols-3 lg:items-end dark:border-[#434b5f] dark:bg-[#2b3243]">
                 <ClusterMultiSelect label="Cluster produk" options={filterOptions.product_clusters} selected={productClusters} onChange={setProductClusters} placeholder="Semua cluster produk" />
                 <ClusterMultiSelect label="Cluster varian" options={filterOptions.variant_clusters} selected={variantClusters} onChange={setVariantClusters} placeholder="Semua cluster varian" />
                 <div className="min-w-0">
@@ -1530,7 +1515,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
             </div>
 
             {hasClusterFilter && (
-                <div className="border-b border-blue-200 bg-blue-50/70 px-4 py-3 dark:border-blue-500/20 dark:bg-blue-500/5">
+                <div className="rounded-xl border border-[#d5e0eb] bg-[#eff4f8] px-4 py-3 dark:border-[#344b63] dark:bg-[#263649]">
                     <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                         <div className="flex items-center gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#304674] text-white"><span className={`material-symbols-rounded text-lg ${clusterBusy ? "animate-spin" : ""}`}>{clusterBusy ? "progress_activity" : "folder_copy"}</span></span>
@@ -1548,7 +1533,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                 </div>
             )}
 
-            <div className="overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800">
                 {loading ? <LoadingRows /> : rows.length === 0 ? (
                     <div className="px-6 py-16 text-center">
                         <span className="material-symbols-rounded text-4xl text-slate-300">inventory_2</span>
@@ -1557,27 +1542,27 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                     </div>
                 ) : (
                     <>
-                        <div className="hidden overflow-x-auto md:block">
-                            <table className="w-full min-w-[1320px] table-fixed text-left">
-                                <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-                                    <tr>{bulkMode && <th className="w-[4%] px-4 py-3"><SelectionCheckbox checked={allRowsSelected} indeterminate={someRowsSelected} onChange={toggleAllRows} label="Pilih semua SKU pada halaman ini" /></th>}<th className={`${bulkMode ? "w-[21%]" : "w-[25%]"} px-5 py-3`}>Product</th><th className="w-[15%] px-4 py-3">SKU</th><th className="w-[20%] px-4 py-3 text-right">Stock</th><th className="w-[12%] px-4 py-3 text-right">HPP</th><th className="w-[11%] px-4 py-3">Sync Status</th><th className="w-[13%] px-4 py-3">SKU Detection</th><th className="w-[4%] px-3 py-3" /></tr>
+                        <div className="hidden overflow-x-auto overscroll-x-contain md:block">
+                            <table className="w-full min-w-[1080px] table-fixed text-left">
+                                <thead className="border-b border-[#dce0e9] bg-[#f3f4f8] text-xs font-semibold text-[#38465f] dark:border-[#434b5f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
+                                    <tr>{bulkMode && <th scope="col" className="w-[4%] px-4 py-3"><SelectionCheckbox checked={allRowsSelected} indeterminate={someRowsSelected} onChange={toggleAllRows} label="Pilih semua SKU pada halaman ini" /></th>}<th scope="col" className={`${bulkMode ? "w-[21%]" : "w-[25%]"} px-5 py-3`}>Produk</th><th scope="col" className="w-[15%] px-4 py-3">SKU</th><th scope="col" className="w-[20%] px-4 py-3 text-right">Stok Available</th><th scope="col" className="w-[12%] px-4 py-3 text-right">HPP</th><th scope="col" className="w-[11%] px-4 py-3">Sinkronisasi</th><th scope="col" className="w-[13%] px-4 py-3">Deteksi SKU</th><th scope="col" className="w-[4%] px-3 py-3" /></tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                                <tbody className="divide-y divide-[#e6ecf3] dark:divide-[#354257]">
                                     {rows.map((row, index) => {
                                         const clusterKey = row.product_cluster_key || "tanpa-cluster";
                                         const previousCluster = index > 0 ? (rows[index - 1].product_cluster_key || "tanpa-cluster") : null;
 
                                         return <React.Fragment key={row.id}>
-                                        {clusterKey !== previousCluster && <tr className="border-y border-slate-200 bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/60"><td colSpan={bulkMode ? 8 : 7} className="px-5 py-2"><div className="flex items-center gap-2"><span className="material-symbols-rounded text-base text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span><span className="text-[10px] font-medium text-slate-400">{pageClusterCounts[clusterKey]} SKU</span></div></td></tr>}
-                                        <tr className={`group transition-colors ${bulkMode && selectedIds.has(row.id) ? "bg-blue-50/60 dark:bg-blue-500/5" : "hover:bg-slate-50/80 dark:hover:bg-slate-700/30"}`}>
+                                        {clusterKey !== previousCluster && <tr className="border-y border-[#dce0e9] bg-[#eff4f8] dark:border-[#434b5f] dark:bg-[#263649]"><td colSpan={bulkMode ? 8 : 7} className="px-5 py-2"><div className="flex items-center gap-2"><span className="material-symbols-rounded text-base text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span><span className="text-[10px] font-medium text-slate-400">{pageClusterCounts[clusterKey]} SKU</span></div></td></tr>}
+                                        <tr className={`group transition-colors ${bulkMode && selectedIds.has(row.id) ? "bg-[#eff4f8] dark:bg-[#263649]" : "hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243]"}`}>
                                             {bulkMode && <td className="px-4 py-3"><SelectionCheckbox checked={selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} label={`Pilih SKU ${row.sku}`} /></td>}
                                             <td className="px-5 py-3"><button type="button" onClick={() => handleProductClick(row)} className="flex w-full min-w-0 items-center gap-3 text-left"><ProductImage row={row} /><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#304674] dark:text-white">{row.name}</p>{row.is_bundle && <BundleBadge />}</div><p className="mt-0.5 truncate text-xs text-slate-500">{row.supplier_name || "Supplier belum ditentukan"}</p></div></button>{row.is_bundle && <BundleToggle row={row} expanded={expandedBundles.has(row.id)} onToggle={() => toggleBundle(row.id)} />}</td>
-                                            <td className="px-4 py-3"><span className="block truncate font-mono text-[13px] font-bold text-slate-800 dark:text-slate-100">{String(row.sku || "").toUpperCase()}</span><div className="mt-1.5 flex flex-wrap gap-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300">{label}</span>)}</div></td>
+                                            <td className="px-4 py-3"><span className="block truncate font-mono text-[13px] font-bold text-slate-800 dark:text-slate-100">{String(row.sku || "").toUpperCase()}</span><div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="text-[11px] font-medium text-[#476883] dark:text-[#b9d3e8]">{label}</span>)}</div></td>
                                             <td className="px-4 py-3 text-right"><AvailableStockLink row={row} /></td>
                                             <td className="px-4 py-3 text-right">{canViewHpp ? (actionPermissions.hpp ? <button type="button" disabled={row.is_bundle} onClick={() => openValueModal(row, "hpp")} title={row.is_bundle ? "Dihitung dari komponen bundle" : "Edit HPP"} className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-800 transition-colors hover:bg-slate-100 hover:text-[#304674] disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:disabled:hover:text-slate-100"><span>{formatRp(row.hpp)}</span><span className="material-symbols-rounded text-[15px] text-slate-400">{row.is_bundle ? "calculate" : "edit"}</span></button> : <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">{formatRp(row.hpp)}</span>) : <span className="text-xs font-semibold text-slate-400">Akses dibatasi</span>}</td>
                                             <td className="px-4 py-3"><SyncStatus row={row} /></td>
                                             <td className="px-4 py-3"><MatchStatus row={row} /></td>
-                                            <td className="px-3 py-3"><div className={busyId === row.id ? "pointer-events-none opacity-50" : ""}><ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => { window.location.hash = `/stock-management?product=${item.master_product_id}&variant=${item.id}`; }} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} /></div></td>
+                                            <td className="px-3 py-3"><div className={busyId === row.id ? "pointer-events-none opacity-50" : ""}><ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => navigate(`/stock-management?product=${item.master_product_id}&variant=${item.id}`)} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} /></div></td>
                                         </tr>
                                         {row.is_bundle && expandedBundles.has(row.id) && <tr><td colSpan={bulkMode ? 8 : 7} className="px-5 pb-4 pt-0"><BundleContents row={row} /></td></tr>}
                                         </React.Fragment>;
@@ -1586,12 +1571,12 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                             </table>
                         </div>
 
-                        <div className="space-y-3 bg-slate-100/80 p-3 md:hidden dark:bg-slate-900/50">
+                        <div className="space-y-3 bg-[#f3f4f8] p-3 md:hidden dark:bg-[#2b3243]">
                             {rows.map((row, index) => (
                                 <React.Fragment key={row.id}>
                                 {(index === 0 || row.product_cluster_key !== rows[index - 1].product_cluster_key) && <div className="flex items-center gap-2 border-b border-slate-300 px-1 pb-2 pt-1 dark:border-slate-700"><span className="material-symbols-rounded text-lg text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span></div>}
                                 <article
-                                    className={`relative rounded-lg border bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.10)] dark:bg-slate-800 ${bulkMode && selectedIds.has(row.id) ? "border-[#304674] ring-1 ring-[#304674]/20 dark:border-blue-500" : "border-slate-300 dark:border-slate-700"} ${busyId === row.id ? "pointer-events-none opacity-60" : ""}`}
+                                    className={`relative min-w-0 rounded-xl border bg-white p-3.5 dark:bg-slate-800 ${bulkMode && selectedIds.has(row.id) ? "border-[#304674] ring-1 ring-[#304674]/20 dark:border-blue-500" : "border-[#dce0e9] dark:border-[#434b5f]"} ${busyId === row.id ? "pointer-events-none opacity-60" : ""}`}
                                 >
                                     <div className="flex items-start gap-4">
                                         {bulkMode && <div className="pt-1"><SelectionCheckbox checked={selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} label={`Pilih SKU ${row.sku}`} /></div>}
@@ -1603,18 +1588,18 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                              <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
                                                  {String(row.sku || "").toUpperCase()}
                                              </p>
-                                            <div className="mt-1.5 flex flex-wrap gap-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-300">{label}</span>)}</div>
+                                            <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="text-[11px] font-medium text-[#476883] dark:text-[#b9d3e8]">{label}</span>)}</div>
                                             <p className="mt-1 truncate text-xs text-slate-400">{row.supplier_name || "Supplier belum ditentukan"}</p>
                                         </div>
-                                        <ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => { window.location.hash = `/stock-management?product=${item.master_product_id}&variant=${item.id}`; }} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} />
+                                        <ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => navigate(`/stock-management?product=${item.master_product_id}&variant=${item.id}`)} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} />
                                     </div>
 
-                                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-dashed border-slate-200 pt-3 dark:border-slate-700">
-                                        <div className="min-w-0">
-                                            <p className="text-[10px] font-semibold uppercase text-slate-400 dark:text-slate-500">Available</p>
+                                    <div className="mt-3 grid grid-cols-2 gap-2">
+                                        <div className="min-w-0 rounded-lg bg-[#eff4f8] px-2.5 py-2 dark:bg-[#263649]">
+                                            <p className="text-[11px] font-semibold text-[#304674] dark:text-[#dbeaf8]">Stok Available</p>
                                             <AvailableStockLink row={row} align="left" compact />
                                         </div>
-                                        <div className="min-w-0 text-right">
+                                        <div className="min-w-0 rounded-lg bg-[#f3f4f8] px-2.5 py-2 text-right dark:bg-[#2b3243]">
                                             <p className="text-[10px] font-semibold uppercase text-slate-400 dark:text-slate-500">HPP</p>
                                             {canViewHpp ? <button type="button" disabled={row.is_bundle || !actionPermissions.hpp} onClick={() => openValueModal(row, "hpp")} className="mt-1 inline-flex max-w-full items-center gap-1 text-sm font-bold text-slate-900 disabled:cursor-default dark:text-white">
                                                 <span className="truncate">{formatRp(row.hpp)}</span>
@@ -1636,7 +1621,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                             ))}
                         </div>
 
-                        <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dce0e9] bg-[#f3f4f8] px-3.5 py-3 dark:border-[#434b5f] dark:bg-[#2b3243] sm:px-5">
                             <div className="flex flex-wrap items-center gap-3"><span className="text-sm text-slate-500">Tampilkan maksimal:</span><PageSizeDropdown value={pageSize} onChange={(value) => { setPage(1); setPageSize(value); }} /><p className="text-sm text-slate-500">{meta.from || 0}-{meta.to || 0} dari {meta.total || 0}</p></div>
                             <div className="flex items-center justify-end gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 disabled:opacity-30 dark:border-slate-600"><span className="material-symbols-rounded">chevron_left</span></button><span className="min-w-14 text-center text-sm font-semibold">{meta.current_page || 1} / {meta.last_page || 1}</span><button type="button" disabled={page >= (meta.last_page || 1)} onClick={() => setPage((current) => current + 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 disabled:opacity-30 dark:border-slate-600"><span className="material-symbols-rounded">chevron_right</span></button></div>
                         </div>

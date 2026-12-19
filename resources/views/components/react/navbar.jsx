@@ -1,11 +1,20 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, User, Settings, LogOut, ChevronDown, ShieldCheck, LockKeyhole } from "lucide-react";
+import { Menu, User, Settings, LogOut, ChevronDown, ShieldCheck, LockKeyhole, Languages } from "lucide-react";
 import axios from "axios";
 import { getDefaultAccessRoute } from "../../../js/contexts/AccessContext";
+import { navigate } from "@/navigation";
+import { languages, useLanguage } from "@/localization/LanguageContext";
+import FinesheetSelect from "@/components/ui/FinesheetSelect";
+import FinesheetLogo from "@/components/FinesheetLogo";
 
-export default function Navigation({ onMenuClick, user = { name: "Loading...", email: "" }, access }) {
+export default function Navigation({ onMenuClick, isMenuOpen, access }) {
+    const { language, changeLanguage, text: { account, common, nav } } = useLanguage();
+    const profileName = access?.active_profile?.name;
+    const ownerName = access?.is_owner_mode ? access.display_name?.trim() : null;
+    const accountLabel = access?.is_owner_mode ? ownerName || account.owner : profileName || account.operator;
+    const modeLabel = ownerName ? account.owner : !access?.is_owner_mode && profileName ? account.operator : null;
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
     const [isDark, setIsDark] = useState(false);
@@ -61,8 +70,7 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
         } catch (error) {
             console.error("Logout failed:", error);
         } finally {
-            window.location.href = "/";
-            window.location.reload();
+            window.location.replace("/");
         }
     };
 
@@ -72,7 +80,7 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
             await axios.post("/api/access/switch-profile", { profile_id: profileId });
             const nextAccess = await access.refresh();
             setIsProfileOpen(false);
-            window.location.hash = `#${getDefaultAccessRoute(nextAccess)}`;
+            navigate(getDefaultAccessRoute(nextAccess));
         } finally {
             setSwitching(false);
         }
@@ -87,9 +95,9 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
             setOwnerPassword("");
             setIsOwnerModalOpen(false);
             const nextAccess = await access.refresh();
-            window.location.hash = `#${getDefaultAccessRoute(nextAccess)}`;
+            navigate(getDefaultAccessRoute(nextAccess));
         } catch (error) {
-            setOwnerError(error.response?.data?.errors?.password?.[0] || "Gagal memverifikasi Owner.");
+            setOwnerError(error.response?.data?.errors?.password?.[0] || account.ownerError);
         } finally {
             setSwitching(false);
         }
@@ -97,13 +105,16 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
 
     return (
         <>
-        {/* Position sekarang mengikuti flex-none container di AppLayout */}
         <nav className="relative z-20 lg:z-30 w-full h-16 sm:h-[55px] bg-white/90 backdrop-blur-md dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 shadow-sm transition-all duration-300">
-            <div className="h-full mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="h-full mx-auto px-3 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-full">
                     {/* --- KIRI: Menu Mobile & Logo --- */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5 sm:gap-3">
                         <button
+                            type="button"
+                            aria-label={account.openMenu}
+                            aria-controls="app-navigation"
+                            aria-expanded={isMenuOpen}
                             onClick={onMenuClick}
                             className="lg:hidden p-2 -ml-2 rounded-xl text-slate-500 hover:text-[#304674] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none"
                         >
@@ -112,11 +123,9 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
 
                         <a
                             href="/"
-                            className="group focus:outline-none transition-transform active:scale-95"
+                            className="shrink-0 rounded-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]"
                         >
-                            <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-none group-hover:text-[#304674] dark:group-hover:text-blue-400 transition-colors duration-300">
-                                <span className="font-normal">fine</span>sheet <span className="text-xs bg-gradient-to-r from-red-500 to-red-600 bg-clip-text text-transparent">beta test</span>
-                            </span>
+                            <FinesheetLogo className="w-[4.5rem] min-[360px]:w-[5.25rem] sm:w-24" />
                         </a>
                     </div>
 
@@ -125,7 +134,7 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
                         <button
                             onClick={toggleDark}
                             className="p-2 text-slate-500 hover:text-[#304674] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95 focus:outline-none"
-                            aria-label="Toggle Dark Mode"
+                            aria-label={account.theme}
                         >
                             {isDark ? (
                                 // Moon Icon
@@ -148,59 +157,72 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
                             )}
                         </button>
 
+                        <FinesheetSelect
+                            value={language}
+                            onChange={changeLanguage}
+                            options={languages}
+                            displayLabel={language.toUpperCase()}
+                            ariaLabel={account.language}
+                            icon={Languages}
+                            compact
+                            showOptionIcons={false}
+                            className="w-[5.25rem] shrink-0 sm:w-24"
+                            triggerClassName="gap-1.5 px-1.5 [&_.fs-select-icon]:size-5 sm:gap-2 sm:px-2"
+                            menuMinWidth={172}
+                        />
+
                         <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
-                        
+
                         <div ref={dropdownRef} className="relative">
                             <button
                                 type="button"
                                 onClick={() => setIsProfileOpen((open) => !open)}
+                                aria-label={account.menu}
+                                aria-expanded={isProfileOpen}
                                 className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#304674] text-xs font-bold text-white">
-                                    {(access?.active_profile?.name || user.name || "U").charAt(0).toUpperCase()}
+                                    {accountLabel.charAt(0).toUpperCase()}
                                 </div>
                                 <div className="hidden min-w-0 text-left md:block">
                                     <p className="max-w-[140px] truncate text-xs font-bold text-slate-800 dark:text-white">
-                                        {access?.is_owner_mode ? user.name : access?.active_profile?.name}
+                                        {accountLabel}
                                     </p>
-                                    <p className="text-[10px] font-medium text-slate-400">
-                                        {access?.is_owner_mode ? "Owner" : "Mode operator"}
-                                    </p>
+                                    {modeLabel && <p className="text-[10px] font-medium text-slate-400">{modeLabel}</p>}
                                 </div>
-                                <ChevronDown className={`h-4 w-4 transition ${isProfileOpen ? "rotate-180" : ""}`} />
+                                <ChevronDown aria-hidden="true" className={`hidden h-4 w-4 transition min-[360px]:block ${isProfileOpen ? "rotate-180" : ""}`} />
                             </button>
 
                             {isProfileOpen && (
-                                <div className="absolute right-0 top-[calc(100%+8px)] z-[200] w-72 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                <div className="absolute right-0 top-[calc(100%+8px)] z-[200] max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
                                     <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                                        <p className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</p>
-                                        <p className="truncate text-xs text-slate-400">{user.email}</p>
+                                        <p className="text-sm font-bold text-slate-900 dark:text-white">{accountLabel}</p>
                                     </div>
 
                                     {access?.is_owner_mode ? (
                                         <div className="p-2">
-                                            <p className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400">Beralih mode</p>
+                                            <p className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400">{account.switchMode}</p>
                                             {(access?.available_profiles || []).map((profile) => (
                                                 <button key={profile.id} type="button" disabled={switching} onClick={() => switchProfile(profile.id)} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">
                                                     <ShieldCheck className="h-4 w-4 text-[#304674] dark:text-blue-400" />
                                                     <span className="truncate">{profile.name}</span>
                                                 </button>
                                             ))}
-                                            {(access?.available_profiles || []).length === 0 && <p className="px-3 py-2 text-xs text-slate-400">Belum ada profil operator.</p>}
+                                            {(access?.available_profiles || []).length === 0 && <p className="px-3 py-2 text-xs text-slate-400">{account.noOperator}</p>}
                                         </div>
                                     ) : (
                                         <div className="p-2">
                                             <button type="button" onClick={() => { setIsProfileOpen(false); setIsOwnerModalOpen(true); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
                                                 <LockKeyhole className="h-4 w-4 text-amber-500" />
-                                                Kembali ke Owner
+                                                {account.returnOwner}
                                             </button>
                                         </div>
                                     )}
 
                                     <div className="border-t border-slate-100 p-2 dark:border-slate-800">
-                                        {access?.is_owner_mode && <a href="#/team-access" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><Settings className="h-4 w-4" />Tim & Hak Akses</a>}
-                                        {access?.is_owner_mode && <a href="#/profile" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><User className="h-4 w-4" />Profil Owner</a>}
-                                        <button type="button" onClick={() => { setIsProfileOpen(false); setIsLogoutModalOpen(true); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><LogOut className="h-4 w-4" />Logout</button>
+                                        {access?.is_owner_mode && <a href="/team-access" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><Settings className="h-4 w-4" />{nav.team}</a>}
+                                        {access?.is_owner_mode && <a href="/profile" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><User className="h-4 w-4" />{account.ownerProfile}</a>}
+                                        <button type="button" onClick={() => { setIsProfileOpen(false); setIsLogoutModalOpen(true); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><LogOut className="h-4 w-4" />{account.logout}</button>
                                     </div>
                                 </div>
                             )}
@@ -232,23 +254,23 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
                                 <LogOut className="w-6 h-6" />
                             </div>
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white text-center mb-2">
-                                Konfirmasi Logout
+                                {account.logoutTitle}
                             </h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">
-                                Apakah Anda yakin ingin keluar dari akun Anda?
+                                {account.logoutDescription}
                             </p>
                             <div className="flex gap-3">
                                 <button
                                     onClick={() => setIsLogoutModalOpen(false)}
                                     className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold rounded-xl transition-colors cursor-pointer"
                                 >
-                                    Kembali
+                                    {common.back}
                                 </button>
                                 <button
                                     onClick={handleLogout}
                                     className="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm shadow-rose-600/30 cursor-pointer"
                                 >
-                                    Lanjut Logout
+                                    {account.confirmLogout}
                                 </button>
                             </div>
                         </motion.div>
@@ -265,14 +287,14 @@ export default function Navigation({ onMenuClick, user = { name: "Loading...", e
                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/55 backdrop-blur-sm" onClick={() => setIsOwnerModalOpen(false)} />
                         <motion.form initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} onSubmit={switchToOwner} className="relative z-10 w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
                             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10"><LockKeyhole className="h-5 w-5" /></div>
-                            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Verifikasi Owner</h3>
-                            <p className="mt-1 text-sm text-slate-500">Masukkan password akun untuk membuka kembali akses Owner.</p>
-                            <label className="mt-5 block text-xs font-bold text-slate-600 dark:text-slate-300">Password akun</label>
+                            <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">{account.verifyOwner}</h3>
+                            <p className="mt-1 text-sm text-slate-500">{account.ownerPasswordHint}</p>
+                            <label className="mt-5 block text-xs font-bold text-slate-600 dark:text-slate-300">{account.password}</label>
                             <input autoFocus type="password" value={ownerPassword} onChange={(event) => setOwnerPassword(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
                             {ownerError && <p className="mt-2 text-xs font-medium text-rose-600">{ownerError}</p>}
                             <div className="mt-6 flex gap-3">
-                                <button type="button" onClick={() => setIsOwnerModalOpen(false)} className="flex-1 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Batal</button>
-                                <button type="submit" disabled={switching || !ownerPassword} className="flex-1 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{switching ? "Memeriksa..." : "Masuk Owner"}</button>
+                                <button type="button" onClick={() => setIsOwnerModalOpen(false)} className="flex-1 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{common.cancel}</button>
+                                <button type="submit" disabled={switching || !ownerPassword} className="flex-1 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{switching ? account.checking : account.enterOwner}</button>
                             </div>
                         </motion.form>
                     </div>

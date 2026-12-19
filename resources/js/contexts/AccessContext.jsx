@@ -3,11 +3,24 @@ import axios from "axios";
 
 const AccessContext = createContext(null);
 
+export const STOCK_TABS = [
+    { id: "summary", permission: "stock.dashboard.view" },
+    { id: "skus", permission: "stock.skus.view" },
+    { id: "movements", permission: "stock.movements.view" },
+    { id: "profiles", permission: "stock.profiles.view" },
+];
+
+function hasPermission(permissions, permission) {
+    return permission === "stock.view"
+        ? STOCK_TABS.some((tab) => permissions.includes(tab.permission))
+        : permissions.includes(permission);
+}
+
 export const PAGE_PERMISSIONS = {
     "/dashboard": "dashboard.view",
     "/stores": "stores.view",
     "/products": "products.view",
-    "/stock-management": "products.view",
+    "/stock-management": "stock.view",
     "/shopee-boost": "products.boost.manage",
     "/orders": "orders.view",
     "/fulfillment-settings": "fulfillment.settings.manage",
@@ -28,12 +41,12 @@ const ROUTE_PRIORITY = {
 export function getDefaultAccessRoute(access = {}) {
     if (access.is_owner_mode) return "/dashboard";
 
-    const permissions = new Set(access.permissions || []);
+    const permissions = access.permissions || [];
     const layout = access.active_profile?.layout || "custom";
     const preferredRoutes = ROUTE_PRIORITY[layout] || ROUTE_PRIORITY.custom;
     const remainingRoutes = Object.keys(PAGE_PERMISSIONS).filter((route) => !preferredRoutes.includes(route));
 
-    return [...preferredRoutes, ...remainingRoutes].find((route) => permissions.has(PAGE_PERMISSIONS[route])) || "/profile";
+    return [...preferredRoutes, ...remainingRoutes].find((route) => hasPermission(permissions, PAGE_PERMISSIONS[route])) || "/profile";
 }
 
 export function AccessProvider({ children }) {
@@ -70,7 +83,7 @@ export function AccessProvider({ children }) {
         loading,
         refresh,
         homeRoute: getDefaultAccessRoute(context),
-        can: (permission) => !loading && (context.is_owner_mode || context.permissions.includes(permission)),
+        can: (permission) => !loading && (context.is_owner_mode || hasPermission(context.permissions, permission)),
     }), [context, loading, refresh]);
 
     return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;

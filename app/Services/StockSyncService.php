@@ -30,7 +30,7 @@ class StockSyncService
 
         return DB::transaction(function () use ($group, $qty, $reference) {
             [$group, $variant] = $this->lockInventory($group);
-            if (! $group->is_active || $qty === 0) {
+            if (! $group->is_active || $qty === 0 || $variant?->isDropship()) {
                 return $this->result($group, 0, 0);
             }
             if (! $variant) {
@@ -115,6 +115,9 @@ class StockSyncService
     {
         return DB::transaction(function () use ($group, $onHand, $reference, $notes) {
             [$group, $variant] = $this->lockInventory($group);
+            if ($variant?->isDropship()) {
+                return 0;
+            }
             if (! $variant) {
                 $group->update(['master_stock' => max(0, $onHand)]);
 
@@ -133,10 +136,14 @@ class StockSyncService
         int $quantity,
         string $direction,
         ?Model $reference = null,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $production = false,
     ): int {
-        return DB::transaction(function () use ($group, $quantity, $direction, $reference, $notes) {
+        return DB::transaction(function () use ($group, $quantity, $direction, $reference, $notes, $production) {
             [$group, $variant] = $this->lockInventory($group);
+            if ($variant?->isDropship() || ($production && $variant?->stockProfile?->kind !== 'production')) {
+                throw ValidationException::withMessages(['quantity' => 'Penyesuaian ini tidak tersedia untuk profil stok SKU.']);
+            }
             $quantity = max(0, $quantity);
             $delta = $direction === 'out' ? -$quantity : $quantity;
 
@@ -167,7 +174,7 @@ class StockSyncService
                 $group,
                 $variant,
                 $reference,
-                $direction === 'out' ? 'manual_stock_out' : 'manual_stock_in',
+                $production ? 'production_in' : ($direction === 'out' ? 'manual_stock_out' : 'manual_stock_in'),
                 $before,
                 $notes
             );
@@ -248,6 +255,7 @@ class StockSyncService
         InventoryMovement::query()->create([
             'user_id' => $variant->user_id,
             'master_product_variant_id' => $variant->id,
+            'stock_profile_id' => $variant->stock_profile_id,
             'type' => $type,
             'on_hand_delta' => $after['on_hand'] - $before['on_hand'],
             'on_order_delta' => $after['on_order'] - $before['on_order'],

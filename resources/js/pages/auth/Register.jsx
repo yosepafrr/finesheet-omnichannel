@@ -1,6 +1,7 @@
 import { useState } from "react";
 import axios from "axios";
 import GoogleLoginButton from "../../components/GoogleLoginButton";
+import FinesheetLogo from "../../components/FinesheetLogo";
 
 export default function Register() {
     const [name, setName] = useState("");
@@ -47,7 +48,7 @@ export default function Register() {
                 password,
                 password_confirmation: passwordConfirmation,
             });
-            window.location.href = "/#/dashboard";
+            window.location.href = "/dashboard";
         } catch (err) {
             if (err.response?.status === 422) {
                 setErrors(err.response.data.errors || {});
@@ -70,13 +71,9 @@ export default function Register() {
             <div className="w-full max-w-md relative z-10">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <a href="/" className="inline-block group">
-                        <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-[#304674] dark:group-hover:text-blue-400 transition-colors">
-                            <span className="material-symbols-rounded mr-4">
-                                arrow_back
-                            </span>
-                            <span className="font-normal">fine</span>sheet
-                        </span>
+                    <a href="/" className="inline-flex items-center gap-1 text-[#304674] dark:text-[#dbeaf8]">
+                        <span className="material-symbols-rounded text-xl" aria-hidden="true">arrow_back</span>
+                        <FinesheetLogo className="w-36" />
                     </a>
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                         Buat akun baru untuk memulai
@@ -263,7 +260,7 @@ export default function Register() {
                     <p className="text-center text-sm text-slate-600 dark:text-slate-400">
                         <span className="inline-block mt-5">Sudah punya akun?</span>{" "}
                         <a
-                            href="#/login"
+                            href="/login"
                             className="font-bold text-[#304674] dark:text-blue-400 hover:underline"
                         >
                             Masuk di sini

@@ -35,7 +35,7 @@ class ShopeeController extends Controller
                 'base_url' => $baseUrl,
             ]);
 
-            return redirect('/#/stores')->with(
+            return redirect('/stores')->with(
                 'error',
                 'Konfigurasi otorisasi Shopee belum lengkap. Hubungi administrator.'
             );
@@ -48,7 +48,7 @@ class ShopeeController extends Controller
                 'partner_id' => $partnerId,
             ]);
 
-            return redirect('/#/stores')->with(
+            return redirect('/stores')->with(
                 'error',
                 'Konfigurasi Shopee production masih menggunakan endpoint sandbox.'
             );
@@ -88,7 +88,7 @@ class ShopeeController extends Controller
                 'shop_id' => $shopId,
             ]);
 
-            return redirect('/#/stores')->with('error', 'Otorisasi Shopee gagal. Code atau shop_id tidak diterima.');
+            return redirect('/stores')->with('error', 'Otorisasi Shopee gagal. Code atau shop_id tidak diterima.');
         }
 
         try {
@@ -101,7 +101,7 @@ class ShopeeController extends Controller
                     'request_id' => $result['request_id'] ?? null,
                 ]);
 
-                return redirect('/#/stores')->with(
+                return redirect('/stores')->with(
                     'error',
                     'Otorisasi Shopee gagal: '.($result['message'] ?? 'token tidak diterima dari Shopee.')
                 );
@@ -119,7 +119,7 @@ class ShopeeController extends Controller
                     'request_user_id' => Auth::id(),
                 ]);
 
-                return redirect('/#/stores')->with(
+                return redirect('/stores')->with(
                     'error',
                     'Toko Shopee tersebut sudah terhubung ke akun Finesheet lain.'
                 );
@@ -189,7 +189,7 @@ class ShopeeController extends Controller
             SyncShopeeProductJob::dispatch($store->id)->onQueue('products');
             $initialOrderSync->dispatch($store);
 
-            return redirect('/#/stores')->with('success', 'Toko Shopee berhasil terhubung.');
+            return redirect('/stores')->with('success', 'Toko Shopee berhasil terhubung.');
         } catch (\Throwable $e) {
             $reference = substr(hash('sha256', $shopId.'|'.microtime(true)), 0, 10);
             Log::error('Shopee callback failed', [
@@ -201,7 +201,7 @@ class ShopeeController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return redirect('/#/stores')->with(
+            return redirect('/stores')->with(
                 'error',
                 "Otorisasi Shopee gagal diproses. Referensi: {$reference}."
             );
@@ -311,7 +311,7 @@ class ShopeeController extends Controller
         }
         // dd("Variant berhasil disimpan: {$model['model_id']} - {$model['model_name']}");
 
-        return redirect('/#/products');
+        return redirect('/products');
     }
 
     // AMBIL PESANAN SELAMA 3 BULAN KEBELAKANG
@@ -442,7 +442,7 @@ class ShopeeController extends Controller
             // sleep(1); // hindari rate limit
         }
 
-        return redirect('/#/profit-tracker');
+        return redirect('/profit-tracker');
         // dd($detailsResponse);
     }
 }

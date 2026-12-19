@@ -10,7 +10,7 @@ class ResetPasswordLink extends ResetPassword
     public function toMail($notifiable): MailMessage
     {
         // Keep the secret in the URL fragment, away from server access logs.
-        $url = rtrim(config('app.url'), '/').'/#/reset-password?'.http_build_query([
+        $url = rtrim(config('app.url'), '/').'/reset-password?'.http_build_query([
             'token' => $this->token,
             'email' => $notifiable->getEmailForPasswordReset(),
         ], '', '&', PHP_QUERY_RFC3986);

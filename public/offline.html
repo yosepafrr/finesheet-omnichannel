@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Finesheet</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            font: 16px/1.5 system-ui, sans-serif;
+            color: #38465f;
+            background: #f5f7fa;
+        }
+        body {
+            display: grid;
+            min-height: 100dvh;
+            margin: 0;
+            place-items: center;
+        }
+        main {
+            box-sizing: border-box;
+            width: min(28rem, calc(100% - 2rem));
+            padding: clamp(1.25rem, 6vw, 2rem);
+            border: 1px solid #dbe3ee;
+            border-radius: 1rem;
+            background: #fff;
+        }
+        h1 {
+            margin: 0;
+            color: #304674;
+            font-size: 1.25rem;
+        }
+        p {
+            margin: 0.75rem 0 1.25rem;
+        }
+        a {
+            display: inline-flex;
+            padding: 0.625rem 1rem;
+            border-radius: 0.5rem;
+            background: #304674;
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        a:focus-visible {
+            outline: 2px solid #6b92b2;
+            outline-offset: 3px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color: #e0e5f0;
+                background: #101826;
+            }
+            main {
+                border-color: #343d50;
+                background: #1c2637;
+            }
+            h1 {
+                color: #dbeaf8;
+            }
+            a {
+                background: #334b79;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Finesheet sedang offline</h1>
+        <p>Periksa koneksi internet, lalu coba buka halaman ini lagi.</p>
+        <a href="">Coba lagi</a>
+    </main>
+</body>
+</html>

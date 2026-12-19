@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
         server: {
             host: '0.0.0.0',
             port: 5173,
+            fs: {
+                deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/storage/app/private/creator-archive/**'],
+            },
             // Izinkan semua origin agar tidak CORS block saat diakses dari NGROK
             cors: true,
             hmr: usingNgrok

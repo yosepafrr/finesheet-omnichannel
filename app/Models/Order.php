@@ -23,9 +23,11 @@ class Order extends Model
             }
         });
         static::saved(function ($order) {
-            if ($order->isDirty('order_status') || $order->isDirty('normalized_cancel_category')) {
-                $statusUpper = strtoupper(trim($order->order_status ?? ''));
-                if (in_array($statusUpper, ['CANCEL', 'CANCELLED', 'IN_CANCEL'])) {
+            $statusUpper = strtoupper(trim($order->order_status ?? ''));
+            $isCancelled = in_array($statusUpper, ['CANCEL', 'CANCELLED', 'IN_CANCEL'], true);
+            if ($order->isDirty(['order_status', 'normalized_cancel_category'])
+                || ($isCancelled && $order->isDirty(['cancelled_at', 'ready_to_ship_at']))) {
+                if ($isCancelled) {
                     app(PayableService::class)->recordCancellationEvent($order, 'FAILED_DELIVERY');
                 } elseif (empty($statusUpper) || in_array($statusUpper, ['UNPAID', 'UNKNOWN', 'ON_HOLD'])) {
                     PayableEvent::where('source_id', $order->order_sn)
@@ -37,7 +39,6 @@ class Order extends Model
             }
 
             // Smart Notification Logic (OrderCreated is treated as "Pesanan Baru" in frontend)
-            $statusUpper = strtoupper(trim($order->order_status ?? ''));
             $isPerluDikirim = in_array($statusUpper, ['READY_TO_SHIP', 'PROCESSED', 'AWAITING_SHIPMENT', 'AWAITING_COLLECTION']);
 
             $shouldNotify = false;

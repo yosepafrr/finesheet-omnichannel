@@ -27,7 +27,7 @@ class GoogleAuthController extends Controller
     public function login(Request $request)
     {
         if ($request->user()) {
-            return redirect('/#/dashboard');
+            return redirect('/dashboard');
         }
         if (! $this->enabled()) {
             return $this->failure('Google belum dikonfigurasi. Silakan masuk menggunakan email dan password.');
@@ -56,7 +56,7 @@ class GoogleAuthController extends Controller
             return $this->failure('Google belum tertaut pada akun ini.', true);
         }
         if ($origin = $this->localCallbackOrigin($request)) {
-            return $this->failure('Buka profil melalui '.$origin.'/#/profile lalu ulangi verifikasi Google.', true);
+            return $this->failure('Buka profil melalui '.$origin.'/profile lalu ulangi verifikasi Google.', true);
         }
         $this->context($request, 'reauth');
 
@@ -108,7 +108,7 @@ class GoogleAuthController extends Controller
                 }
                 $reauth->remember($request);
 
-                return redirect('/#/profile?google_success=1');
+                return redirect('/profile?google_success=1');
             }
 
             if ($request->user()) {
@@ -136,7 +136,7 @@ class GoogleAuthController extends Controller
             $request->session()->regenerate();
             $reauth->remember($request);
 
-            return redirect('/#/dashboard');
+            return redirect('/dashboard');
         } catch (ValidationException $e) {
             return $this->failure(collect($e->errors())->flatten()->first(), $profile);
         } catch (InvalidStateException) {
@@ -188,7 +188,7 @@ class GoogleAuthController extends Controller
 
     private function failure(string $message, bool $profile = false)
     {
-        return redirect('/#/'.($profile ? 'profile' : 'login').'?google_error='.rawurlencode($message));
+        return redirect('/'.($profile ? 'profile' : 'login').'?google_error='.rawurlencode($message));
     }
 
     private function localCallbackOrigin(Request $request): ?string
@@ -206,7 +206,7 @@ class GoogleAuthController extends Controller
     private function ensureLocalCallbackOrigin(Request $request): void
     {
         if ($origin = $this->localCallbackOrigin($request)) {
-            throw ValidationException::withMessages(['google' => 'Buka profil melalui '.$origin.'/#/profile lalu ulangi penautan Google.']);
+            throw ValidationException::withMessages(['google' => 'Buka profil melalui '.$origin.'/profile lalu ulangi penautan Google.']);
         }
     }
 

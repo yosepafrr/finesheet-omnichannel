@@ -13,6 +13,22 @@ class AccessProfileTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_app_shell_and_current_user_endpoint_only_expose_the_account_identifier(): void
+    {
+        $user = User::factory()->create(['name' => 'Private Account Holder', 'email' => 'private-account@example.test']);
+        $operator = $user->accessProfiles()->create([
+            'name' => 'Operator', 'layout' => 'custom', 'is_active' => true, 'permissions' => ['orders.view'],
+        ]);
+
+        $this->actingAs($user)->get('/')->assertOk()->assertDontSee($user->name)->assertDontSee($user->email);
+        $this->getJson('/api/user')->assertOk()->assertExactJson(['id' => $user->id]);
+        $this->getJson('/api/access/context')->assertOk()->assertJsonPath('display_name', $user->name)->assertDontSee($user->email);
+        $this->withSession([AccessControlService::SESSION_KEY => $operator->id])
+            ->getJson('/api/user')->assertOk()->assertExactJson(['id' => $user->id]);
+        $this->getJson('/api/access/context')->assertOk()->assertJsonPath('display_name', null)->assertDontSee($user->name);
+        $this->getJson('/api/profile/identities')->assertForbidden();
+    }
+
     public function test_owner_can_create_profile_and_permission_dependencies_are_added(): void
     {
         $user = User::factory()->create();

@@ -71,6 +71,36 @@ class FulfillmentSettingTest extends TestCase
         ]);
     }
 
+    public function test_fulfillment_settings_follow_the_active_profile_when_switching_modes(): void
+    {
+        $user = User::factory()->create(['password' => bcrypt('owner-secret')]);
+        $profile = $user->accessProfiles()->create([
+            'name' => 'Admin Fulfillment',
+            'layout' => 'order_operations',
+            'permissions' => config('access.presets.order_operations.permissions'),
+            'is_active' => true,
+        ]);
+        $store = Store::create([
+            'user_id' => $user->id, 'platform' => 'Shopee',
+            'store_name' => 'Toko Operator', 'shopee_shop_id' => 'FULFILLMENT-OPERATOR',
+        ]);
+        $url = '/api/fulfillment-settings';
+
+        $this->actingAs($user)->postJson('/api/access/switch-profile', ['profile_id' => $profile->id])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('stores.0.id', $store->id);
+        $this->putJson("{$url}/stores/{$store->id}", $this->settings(['fulfillment_handover_method' => 'dropoff']))->assertOk();
+        $this->putJson("{$url}/stores", $this->settings(['store_ids' => [$store->id]]))->assertOk();
+
+        $profile->update(['permissions' => ['orders.view']]);
+        $this->getJson($url)->assertForbidden()->assertJsonPath('required_permission', 'fulfillment.settings.manage');
+        $this->putJson("{$url}/stores/{$store->id}", $this->settings())->assertForbidden();
+        $this->putJson("{$url}/stores", $this->settings(['store_ids' => [$store->id]]))->assertForbidden();
+
+        $this->postJson('/api/access/switch-owner', ['password' => 'owner-secret'])->assertOk();
+        $this->getJson('/api/access/context')->assertOk()->assertJsonPath('is_owner_mode', true);
+        $this->getJson($url)->assertOk()->assertJsonPath('stores.0.id', $store->id);
+    }
+
     public function test_owner_cannot_update_another_users_store(): void
     {
         $owner = User::factory()->create();

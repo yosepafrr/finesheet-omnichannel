@@ -13,12 +13,15 @@ use App\Models\Supplier;
 use App\Models\SupplierProductMapping;
 use App\Models\VariantProduct;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PayableService
 {
     private const SHOPEE_STATUS_RETURN_FALLBACK_NOTE = 'Shopee return fallback: TO_RETURN';
+
+    private const CANCELLATION_TYPES = ['ORDER_CANCEL', 'BUYER_CANCEL', 'SELLER_LATE_CANCEL'];
 
     public function __construct(
         private ProductHppService $hppService,
@@ -307,15 +310,14 @@ class PayableService
 
         $statusUpper = strtoupper(trim($order->order_status ?? ''));
         $isCancelled = in_array($statusUpper, ['CANCEL', 'CANCELLED', 'IN_CANCEL']);
-        $isSettledSellerLateCancellation = $isCancelled && $this->isSellerLateCancellation($order);
+        $isOrdinaryCancellation = $isCancelled && ! $this->hasPostShipmentAdjustment($order);
+        if ($isOrdinaryCancellation && $statusUpper === 'IN_CANCEL') {
+            return;
+        }
 
-        // Marketplace order statuses can become CANCELLED after a shipped package is
-        // returned. Only remove the debt for a genuine pre-shipment cancellation.
-        if ($isCancelled && ! $this->hasPostShipmentAdjustment($order) && ! $isSettledSellerLateCancellation) {
-            PayableEvent::where('source_id', $order->order_sn)
-                ->whereIn('source_type', ['CREATE_ORDER', 'RETURN_ORDER', 'FAILED_DELIVERY', 'BUYER_CANCEL', 'SELLER_LATE_CANCEL'])
-                ->delete();
-            Log::info('PayableService: Deleted CREATE_ORDER events for cancelled order '.$order->order_sn);
+        $sellerLate = $isOrdinaryCancellation && $this->isSellerLateCancellation($order);
+        if ($isOrdinaryCancellation && ! $order->ready_to_ship_at && ! $sellerLate) {
+            $this->recordOrdinaryCancellation($order);
 
             return;
         }
@@ -340,6 +342,9 @@ class PayableService
         if (! $date) {
             return;
         }
+        $cancellationDate = $isOrdinaryCancellation && $order->ready_to_ship_at
+            ? $this->cancellationEventDate($order)
+            : null;
 
         // Group order products by resolved supplier
         $orderProducts = $order->orderProducts;
@@ -370,10 +375,18 @@ class PayableService
                 continue;
             } // Before first period
 
-            // A pre-shipment seller-late cancellation is normally excluded. Keep
-            // the original debt only when that supplier period was already settled.
-            if ($isSettledSellerLateCancellation && ! $this->isSettledPeriod($period)) {
-                continue;
+            if ($isOrdinaryCancellation) {
+                $canRestoreLegacyDeduction = $sellerLate && $this->isSettledPeriod($period);
+                $hasCrossPeriodHistory = $cancellationDate?->gt($period->end_date);
+                if (! $canRestoreLegacyDeduction && ! $hasCrossPeriodHistory) {
+                    continue;
+                }
+
+                // Keep the booked cost and supplier period for previously recorded orders.
+                if ($this->payableEventsForOrder($order, $userId)
+                    ->where('source_type', 'CREATE_ORDER')->where('supplier_id', $actualSupplierId)->exists()) {
+                    continue;
+                }
             }
 
             $groupHpp = 0;
@@ -434,6 +447,14 @@ class PayableService
                 ]
             );
         }
+
+        if ($isOrdinaryCancellation) {
+            $this->recordOrdinaryCancellation($order);
+
+            return;
+        }
+
+        $this->payableEventsForOrder($order, $userId)->whereIn('source_type', self::CANCELLATION_TYPES)->delete();
 
         // Clean up any stale supplier events for this order
         $cleanup = PayableEvent::where('source_id', $order->order_sn)
@@ -930,7 +951,8 @@ class PayableService
             $date = Carbon::parse($order->updated_at ?? now());
         }
 
-        $order->forceFill(['cancelled_at' => $date])->saveQuietly();
+        Order::query()->whereKey($order->id)->toBase()->update(['cancelled_at' => $date]);
+        $order->cancelled_at = $date;
 
         return $date;
     }
@@ -947,7 +969,8 @@ class PayableService
             );
             if ($normalized !== 'UNKNOWN') {
                 $category = $normalized;
-                $order->forceFill(['normalized_cancel_category' => $normalized])->saveQuietly();
+                Order::query()->whereKey($order->id)->toBase()->update(['normalized_cancel_category' => $normalized]);
+                $order->normalized_cancel_category = $normalized;
             }
         }
 
@@ -974,85 +997,76 @@ class PayableService
         );
     }
 
-    private function recordSettledSellerLateCancellation(Order $order): bool
+    private function payableEventsForOrder(Order $order, int $userId): Builder
     {
-        if (! $this->isSellerLateCancellation($order)) {
-            return false;
-        }
+        return PayableEvent::query()
+            ->where('user_id', $userId)
+            ->where('source_id', $order->order_sn);
+    }
 
+    private function recordOrdinaryCancellation(Order $order): void
+    {
         $userId = $order->store?->user_id ?? Store::where('id', $order->store_id)->value('user_id');
         if (! $userId) {
-            return false;
+            return;
         }
 
-        $createEvents = PayableEvent::query()
-            ->where('source_id', $order->order_sn)
-            ->where('source_type', 'CREATE_ORDER')
-            ->with('period')
-            ->get();
-        $settledEvents = $createEvents->filter(fn (PayableEvent $event) => $event->period && $this->isSettledPeriod($event->period));
+        $sellerLate = $this->isSellerLateCancellation($order);
+        $type = match ($order->normalized_cancel_category) {
+            'SELLER_LATE_SHIPMENT' => 'SELLER_LATE_CANCEL',
+            'BUYER_SIDE' => 'BUYER_CANCEL',
+            default => 'ORDER_CANCEL',
+        };
 
-        if ($settledEvents->isEmpty()) {
-            return false;
-        }
+        DB::transaction(function () use ($order, $userId, $sellerLate, $type) {
+            $events = $this->payableEventsForOrder($order, $userId);
+            $createEvents = (clone $events)->where('source_type', 'CREATE_ORDER')
+                ->with(['period', 'supplier'])->orderBy('id')->lockForUpdate()->get();
+            $date = $createEvents->isNotEmpty() ? $this->cancellationEventDate($order) : null;
+            $keptAdjustmentIds = [];
 
-        $unsettledEventIds = $createEvents->pluck('id')->diff($settledEvents->pluck('id'));
-        if ($unsettledEventIds->isNotEmpty()) {
-            PayableEvent::whereIn('id', $unsettledEventIds)->delete();
-        }
+            foreach ($createEvents as $createEvent) {
+                $origin = $createEvent->period;
+                $supplier = $createEvent->supplier;
+                $settledSellerLate = $origin && $sellerLate && $this->isSettledPeriod($origin);
+                if (! $origin || ! $supplier || (! $settledSellerLate && ! $date->gt($origin->end_date))) {
+                    $createEvent->delete();
 
-        $date = $this->cancellationEventDate($order);
-        $recordedSupplierIds = [];
+                    continue;
+                }
 
-        foreach ($settledEvents as $createEvent) {
-            $supplier = $createEvent->supplier_id ? Supplier::find($createEvent->supplier_id) : null;
-            if (! $supplier) {
-                continue;
-            }
+                $adjustments = (clone $events)->where('supplier_id', $supplier->id)
+                    ->whereIn('source_type', self::CANCELLATION_TYPES);
+                $existing = (clone $adjustments)->where('source_type', $type)->first();
+                $manual = (clone $adjustments)->where('is_manual_moved', true)->first();
+                $targetPeriod = $manual?->period ?? ($settledSellerLate
+                    ? $this->resolveSellerLateAdjustmentPeriod($userId, $supplier, $origin)
+                    : $this->getPeriodForDate($date, $userId, $supplier));
+                if (! $targetPeriod) {
+                    continue;
+                }
 
-            $existingEvent = PayableEvent::query()
-                ->where('source_id', $order->order_sn)
-                ->where('source_type', 'SELLER_LATE_CANCEL')
-                ->where('supplier_id', $supplier->id)
-                ->first();
-            $targetPeriod = ($existingEvent?->is_manual_moved)
-                ? PayablePeriod::find($existingEvent->payable_period_id)
-                : null;
-            $targetPeriod ??= $this->resolveSellerLateAdjustmentPeriod($userId, $supplier, $createEvent->period);
-            if (! $targetPeriod) {
-                continue;
-            }
-
-            $recordedSupplierIds[] = $supplier->id;
-            PayableEvent::updateOrCreate(
-                [
-                    'source_id' => $order->order_sn,
-                    'source_type' => 'SELLER_LATE_CANCEL',
-                    'supplier_id' => $supplier->id,
-                ],
-                [
+                $adjustment = $existing ?? $manual ?? new PayableEvent;
+                $adjustment->fill([
                     'user_id' => $userId,
+                    'source_id' => $order->order_sn,
+                    'source_type' => $type,
+                    'supplier_id' => $supplier->id,
                     'payable_period_id' => $targetPeriod->id,
                     'store_id' => $order->store_id,
                     'platform' => $order->platform,
                     'event_date' => $date,
                     'amount' => -abs((float) $createEvent->amount),
-                    'original_period_id' => $createEvent->payable_period_id,
-                    'notes' => $order->cancel_reason,
-                ]
-            );
-        }
+                    'original_period_id' => $origin->id,
+                    'is_manual_moved' => $manual !== null,
+                    'notes' => $order->cancel_reason ?: $order->buyer_cancel_reason,
+                ])->save();
+                $keptAdjustmentIds[] = $adjustment->id;
+            }
 
-        PayableEvent::query()
-            ->where('source_id', $order->order_sn)
-            ->where('source_type', 'SELLER_LATE_CANCEL')
-            ->when(
-                ! empty($recordedSupplierIds),
-                fn ($query) => $query->whereNotIn('supplier_id', $recordedSupplierIds),
-            )
-            ->delete();
-
-        return ! empty($recordedSupplierIds);
+            (clone $events)->whereIn('source_type', [...self::CANCELLATION_TYPES, 'RETURN_ORDER', 'FAILED_DELIVERY'])
+                ->whereNotIn('id', $keptAdjustmentIds)->delete();
+        });
     }
 
     /**
@@ -1137,7 +1151,7 @@ class PayableService
      * Record a cancellation event.
      *
      * LOGIC:
-     * - True pre-shipment cancellation: DELETE CREATE_ORDER entirely.
+     * - A cancellation in a later period offsets the original booked cost.
      * - CANCELLED with a final failed package/return: keep CREATE_ORDER because the
      *   marketplace status represents a post-shipment adjustment.
      * - Failed delivery (DELIVERY_FAILED on a SHIPPED/COMPLETED order): The order WAS shipped,
@@ -1156,41 +1170,39 @@ class PayableService
             ->where('source_type', 'RETURN_ORDER')
             ->exists() || $this->hasActiveReturn($order);
         $hasConfirmedReturn = $hasReturn && $this->hasShipmentEvidence($order);
-        $isTrueCancellation = in_array($statusUpper, ['CANCEL', 'CANCELLED', 'IN_CANCEL'])
+        $isCancelled = in_array($statusUpper, ['CANCEL', 'CANCELLED', 'IN_CANCEL'], true);
+        $isTrueCancellation = $isCancelled
             && ! $hasFailedPackage
-            && ! $hasConfirmedReturn;
+            && ! $hasConfirmedReturn
+            && ! $this->hasPostShipmentAdjustment($order);
 
         if ($isTrueCancellation) {
-            if ($this->recordSettledSellerLateCancellation($order)) {
-                return;
-            }
-
-            // True cancellation: remove CREATE_ORDER completely (order never materialized into a debt)
-            PayableEvent::where('source_id', $order->order_sn)
-                ->whereIn('source_type', ['CREATE_ORDER', 'RETURN_ORDER', 'FAILED_DELIVERY', 'BUYER_CANCEL', 'SELLER_LATE_CANCEL'])
-                ->delete();
-            Log::info('PayableService: Deleted payable events for truly cancelled order '.$order->order_sn);
+            $this->recordOrderEvent($order);
 
             return;
         }
 
+        $userId = $order->store?->user_id ?? Store::where('id', $order->store_id)->value('user_id');
+        if (! $userId) {
+            return;
+        }
+
+        $events = $this->payableEventsForOrder($order, $userId);
+        if ($isCancelled) {
+            (clone $events)->whereIn('source_type', self::CANCELLATION_TYPES)->delete();
+        }
+
         if (! $hasFailedPackage) {
-            PayableEvent::where('source_id', $order->order_sn)
-                ->where('source_type', $type)
-                ->delete();
+            (clone $events)->where('source_type', $type)->delete();
 
             return;
         }
 
         // Do not record if order was never in payable (no CREATE_ORDER event)
-        $createEvents = PayableEvent::where('source_id', $order->order_sn)
-            ->where('source_type', 'CREATE_ORDER')
-            ->get();
+        $createEvents = (clone $events)->where('source_type', 'CREATE_ORDER')->get();
 
         if ($createEvents->isEmpty()) {
-            PayableEvent::where('source_id', $order->order_sn)
-                ->where('source_type', $type)
-                ->delete();
+            (clone $events)->where('source_type', $type)->delete();
 
             return;
         }
@@ -1208,11 +1220,6 @@ class PayableService
             }
             $this->promoteReturnEventsToFailedDelivery($order);
 
-            return;
-        }
-
-        $userId = $order->store?->user_id ?? Store::where('id', $order->store_id)->value('user_id');
-        if (! $userId) {
             return;
         }
 

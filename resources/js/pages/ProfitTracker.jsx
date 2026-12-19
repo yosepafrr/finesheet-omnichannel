@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, Link2, LoaderCircle, Plus, RefreshCw, Store, Trash2, TriangleAlert } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronRight, Link2, LoaderCircle, Megaphone, Package, Plus, RefreshCw, Store, Trash2, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import AppLayout from "../../views/components/layouts/AppLayout";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
+import FinesheetSelect from "@/components/ui/FinesheetSelect";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import OnboardingTour from "@/components/OnboardingTour";
 import ProfitBreakdownModal from "@/components/ProfitBreakdownModal";
 import { useOnboarding } from "@/hooks/useOnboarding";
+
+const profitPanel = "min-w-0 rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800";
+const profitSectionTitle = "text-sm font-bold text-[#304674] dark:text-[#c6d6ed]";
+const profitHeader = "flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-5 sm:py-4";
+const profitNote = "mt-1 text-xs text-slate-500 dark:text-slate-400";
+const profitSmallTile = "min-w-0 rounded-lg bg-[#f3f4f8] px-2.5 py-2 dark:bg-[#2b3243]";
 
 const PROFIT_TOUR_STEPS = [
     {
@@ -247,7 +256,7 @@ function DatePickerField({ id, label, value, onChange, min, max }) {
         <label htmlFor={id} className="group block min-w-0">
             <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</span>
             <span className="flex min-h-[68px] items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm transition-colors focus-within:border-[#304674] focus-within:ring-2 focus-within:ring-[#304674]/10 dark:border-slate-700 dark:bg-slate-800 dark:focus-within:border-blue-500 dark:focus-within:ring-blue-500/10">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-blue-50 text-[#304674] dark:bg-blue-500/10 dark:text-blue-300">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]">
                     <CalendarDays aria-hidden="true" size={18} strokeWidth={1.8} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -269,98 +278,33 @@ function DatePickerField({ id, label, value, onChange, min, max }) {
     );
 }
 
-function FilterDropdown({ id, value, onChange, options, label, icon: Icon, className = "" }) {
-    const [isOpen, setIsOpen] = useState(false);
-    const containerRef = useRef(null);
-    const selectedOption = options.find((option) => String(option.value) === String(value)) || options[0];
-
-    useEffect(() => {
-        const closeDropdown = (event) => {
-            if (containerRef.current && !containerRef.current.contains(event.target)) {
-                setIsOpen(false);
-            }
-        };
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape") setIsOpen(false);
-        };
-
-        document.addEventListener("mousedown", closeDropdown);
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            document.removeEventListener("mousedown", closeDropdown);
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, []);
-
+function FilterDropdown({ id, value, onChange, options, label, icon, className }) {
     return (
-        <div ref={containerRef} className={`relative ${className}`}>
-            <button
-                id={id}
-                type="button"
-                aria-label={`${label}: ${selectedOption?.label || "Pilih"}`}
-                aria-haspopup="listbox"
-                aria-expanded={isOpen}
-                onClick={() => setIsOpen((open) => !open)}
-                className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-left text-xs text-slate-700 shadow-sm transition-colors hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#304674]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:focus:ring-blue-500/30"
-            >
-                <Icon className="h-4 w-4 shrink-0 text-[#304674] dark:text-blue-400" aria-hidden="true" />
-                <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="shrink-0 font-medium text-slate-400 dark:text-slate-500">{label}:</span>
-                    <span className="truncate font-semibold">{selectedOption?.label || "Pilih"}</span>
-                </span>
-                <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-            </button>
-
-            {isOpen && (
-                <div className="absolute right-0 z-50 mt-1.5 w-full min-w-56 origin-top overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                    <div role="listbox" aria-labelledby={id} className="max-h-64 overflow-y-auto p-1.5">
-                        {options.map((option) => {
-                            const isSelected = String(option.value) === String(value);
-
-                            return (
-                                <button
-                                    key={String(option.value)}
-                                    type="button"
-                                    role="option"
-                                    aria-selected={isSelected}
-                                    onClick={() => {
-                                        onChange(option.value);
-                                        setIsOpen(false);
-                                    }}
-                                    className={`mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors first:mt-0 ${isSelected
-                                        ? "bg-[#304674] text-white dark:bg-blue-600"
-                                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
-                                    }`}
-                                >
-                                    <span className="min-w-0 flex-1 truncate font-medium">{option.label}</span>
-                                    {option.meta && (
-                                        <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase ${isSelected ? "bg-white/15 text-white" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"}`}>
-                                            {option.meta}
-                                        </span>
-                                    )}
-                                    <Check className={`h-4 w-4 shrink-0 ${isSelected ? "opacity-100" : "opacity-0"}`} aria-hidden="true" />
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
+        <div id={id} className={className}>
+            <FinesheetSelect
+                ariaLabel={label}
+                value={value}
+                onChange={onChange}
+                options={options}
+                icon={icon}
+                showOptionIcons={false}
+                compact
+            />
         </div>
     );
 }
 
 const PLATFORM_CONFIG = {
     Shopee: {
-        bg: "bg-orange-50 dark:bg-orange-500/10",
-        text: "text-orange-600 dark:text-orange-400",
-        border: "border-orange-100 dark:border-orange-500/20",
+        bg: "bg-[#f8f4ec] dark:bg-[#39332b]",
+        text: "text-[#604d37] dark:text-[#f2e6d3]",
+        border: "border-[#e8dfcf] dark:border-[#534837]",
         icon: <img src="/Marketplace-logo/shopee.png" alt="Shopee" className="h-5 w-5 object-contain" />,
     },
     Tokopedia: {
-        bg: "bg-green-50 dark:bg-green-500/10",
-        text: "text-green-600 dark:text-green-400",
-        border: "border-green-100 dark:border-green-500/20",
+        bg: "bg-[#eff4f8] dark:bg-[#263649]",
+        text: "text-[#304674] dark:text-[#dbeaf8]",
+        border: "border-[#d5e0eb] dark:border-[#344b63]",
         icon: "T",
     },
     Tiktokshop: {
@@ -373,10 +317,10 @@ const PLATFORM_CONFIG = {
 
 function SkeletonCards() {
     return (
-        <div className="animate-pulse space-y-8">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="animate-pulse space-y-3 sm:space-y-4">
+            <div className="grid gap-2.5 min-[360px]:grid-cols-2 sm:gap-4">
                 {[1, 2].map((item) => (
-                    <div key={item} className="h-40 rounded-2xl bg-slate-200 dark:bg-slate-700" />
+                    <div key={item} className="h-24 rounded-2xl bg-[#eff4f8] dark:bg-[#263649]" />
                 ))}
             </div>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
@@ -395,7 +339,7 @@ function AnalyticsLoadingNotice({ hasPreviousData = false, progress = 0 }) {
             data-testid="profit-analytics-loading"
             role="status"
             aria-live="polite"
-            className="relative overflow-hidden rounded-lg border border-blue-200 bg-blue-50/80 px-4 py-3 dark:border-blue-500/30 dark:bg-blue-500/10"
+            className="relative overflow-hidden rounded-xl border border-[#d5e0eb] bg-[#eff4f8] px-4 py-3 dark:border-[#344b63] dark:bg-[#263649]"
         >
             <div className="flex items-center gap-3 pr-2">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-[#304674] shadow-sm dark:bg-slate-800 dark:text-blue-300">
@@ -422,41 +366,21 @@ function AnalyticsLoadingNotice({ hasPreviousData = false, progress = 0 }) {
     );
 }
 
-function MetricCard({ label, value, orders, activeOrders, settledOrders, icon, tone }) {
-    const tones = {
-        escrow: {
-            icon: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400",
-            badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
-        },
-        hpp: {
-            icon: "bg-blue-50 text-[#304674] dark:bg-blue-500/10 dark:text-blue-300",
-            badge: "bg-blue-50 text-[#304674] dark:bg-blue-500/10 dark:text-blue-300",
-        },
-    };
-    const theme = tones[tone];
-
+function EscrowMetricCard({ label, value, orders, activeOrders, settledOrders, icon, tone }) {
     return (
-        <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <div className={`absolute right-5 top-5 flex h-12 w-12 items-center justify-center rounded-xl ${theme.icon}`}>
-                <span className="material-symbols-rounded text-2xl">{icon}</span>
-            </div>
-            <div className="relative pr-16">
-                <p className="mb-1 text-xs font-bold uppercase text-gray-400 dark:text-slate-500">{label}</p>
-                <h3 className="break-words text-2xl font-bold text-gray-800 dark:text-white sm:text-3xl">
-                    {formatRp(value)}
-                </h3>
-                <span className={`mt-4 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${theme.badge}`}>
-                    <span className="material-symbols-rounded text-sm">receipt_long</span>
-                    {Number(orders || 0).toLocaleString("id-ID")} masih dalam escrow
-                </span>
-                <p className="mt-2 text-xs font-medium text-gray-500 dark:text-slate-400">
-                    {Number(activeOrders || 0).toLocaleString("id-ID")} pesanan aktif
-                    {Number(settledOrders || 0) > 0 && (
-                        <> · {Number(settledOrders).toLocaleString("id-ID")} masuk saldo</>
-                    )}
-                </p>
-            </div>
-        </div>
+        <DashboardMetricCard
+            label={label}
+            value={value == null ? "\u2014" : formatRp(value)}
+            icon={icon}
+            tone={tone}
+            detail={<>
+                <p>{Number(orders || 0).toLocaleString("id-ID")} masih dalam escrow</p>
+                <p>{Number(activeOrders || 0).toLocaleString("id-ID")} pesanan aktif{Number(settledOrders || 0) > 0 && (
+                    ` \u00b7 ${Number(settledOrders).toLocaleString("id-ID")} masuk saldo`
+                )}</p>
+            </>}
+            compact
+        />
     );
 }
 
@@ -478,6 +402,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
     const [loading, setLoading] = useState(true);
     const [syncingTarget, setSyncingTarget] = useState(null);
     const [removingAccountId, setRemovingAccountId] = useState(null);
+    const [accountToRemove, setAccountToRemove] = useState(null);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
     const syncPollRef = useRef(null);
@@ -518,8 +443,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
     };
 
     const removeAccount = async (account) => {
-        if (!window.confirm(`Hapus advertiser ${account.advertiser_name || account.advertiser_id} dari Finesheet? Data otorisasi di TikTok tidak akan dicabut.`)) return;
-
+        setAccountToRemove(null);
         setRemovingAccountId(account.id);
         setError("");
         try {
@@ -602,11 +526,11 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
     const mappedAccounts = accounts.filter((account) => account.store?.id);
 
     return (
-        <section className="relative z-20 space-y-4 border-t border-slate-200 pt-7 dark:border-slate-700" aria-labelledby="tiktok-advertiser-management-title">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <section className="space-y-3 sm:space-y-4" aria-labelledby="tiktok-advertiser-management-title">
+            <div className={`${profitPanel} ${profitHeader}`}>
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <h2 id="tiktok-advertiser-management-title" className="font-bold text-gray-800 dark:text-white">Manajemen Akun TikTok Advertiser</h2>
+                        <h2 id="tiktok-advertiser-management-title" className={profitSectionTitle}>Manajemen Akun TikTok Advertiser</h2>
                         <span className={`rounded-md px-2 py-1 text-[10px] font-bold ${status?.connected ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                             {status?.connected ? `${accounts.length} akun terhubung` : "Belum terhubung"}
                         </span>
@@ -623,7 +547,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                         type="button"
                         onClick={() => sync()}
                         disabled={!status?.connected || mappedAccounts.length === 0 || syncingTarget !== null}
-                        className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#304674] px-3 text-xs font-bold text-white transition-colors hover:bg-[#26385e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                        className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#304674] px-3 text-xs font-bold text-white transition-colors hover:bg-[#26385e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#334b79] dark:hover:bg-[#2c3f66]"
                     >
                         {syncingTarget === "all" ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
                         {syncingTarget === "all" ? "Menyinkronkan..." : "Sinkron semua"}
@@ -631,7 +555,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                 </div>
             </div>
 
-            <div className="overflow-visible rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+            <div className={profitPanel}>
                 <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[10px] leading-relaxed text-slate-500 dark:border-slate-700 dark:bg-slate-900/30 dark:text-slate-400">
                     Business Center ID bukan advertiser ID. Cocokkan ID akun dengan akun utama atau akun GMV Max pada TikTok Shop sebelum memetakannya.
                 </div>
@@ -645,8 +569,8 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                             <div key={account.id} className="grid gap-3 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_240px_auto] lg:items-center">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{account.advertiser_name || `Advertiser ${account.advertiser_id}`}</p>
-                                        <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${account.store?.id ? "bg-blue-50 text-[#304674] dark:bg-blue-500/10 dark:text-blue-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"}`}>
+                                        <p className="break-words text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">{account.advertiser_name || `Advertiser ${account.advertiser_id}`}</p>
+                                        <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${account.store?.id ? "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]" : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"}`}>
                                             {account.store?.id ? "Terpetakan" : "Belum dipetakan"}
                                         </span>
                                     </div>
@@ -656,7 +580,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                                 </div>
                                 <FilterDropdown
                                     id={`tiktok-account-store-${account.id}`}
-                                    label="Toko"
+                                    label={`Toko untuk ${account.advertiser_name || account.advertiser_id}`}
                                     value={account.store?.id ? String(account.store.id) : ""}
                                     onChange={(value) => updateStore(account.id, value)}
                                     options={tiktokStoreOptions}
@@ -679,7 +603,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                                         title="Hapus advertiser dari Finesheet"
                                         aria-label={`Hapus advertiser ${account.advertiser_name || account.advertiser_id}`}
                                         disabled={removingAccountId === account.id}
-                                        onClick={() => removeAccount(account)}
+                                        onClick={() => setAccountToRemove(account)}
                                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-100 bg-red-50 text-red-600 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/40 dark:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/20"
                                     >
                                         {removingAccountId === account.id ? <LoaderCircle size={15} className="animate-spin" /> : <Trash2 size={15} />}
@@ -692,7 +616,7 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                 ) : (
                     <div className="flex flex-col items-start gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-xs text-slate-500 dark:text-slate-400">Belum ada advertiser account yang ditambahkan ke Finesheet.</p>
-                        <a href="/connect/tiktok-ads" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#304674] px-3 text-xs font-bold text-white hover:bg-[#26385e] dark:bg-blue-600 dark:hover:bg-blue-500">
+                        <a href="/connect/tiktok-ads" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#304674] px-3 text-xs font-bold text-white hover:bg-[#26385e] dark:bg-[#334b79] dark:hover:bg-[#2c3f66]">
                             <Plus size={15} /> Tambah akun
                         </a>
                     </div>
@@ -704,6 +628,28 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                     </div>
                 )}
             </div>
+            {accountToRemove && (
+                <ModalOverlay confirmation onBackdropClick={() => setAccountToRemove(null)}>
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="remove-advertiser-title"
+                        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:p-6"
+                        onKeyDown={(event) => {
+                            if (event.key === "Escape") setAccountToRemove(null);
+                        }}
+                    >
+                        <h2 id="remove-advertiser-title" className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8]">Hapus advertiser?</h2>
+                        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                            Akun <strong className="break-words">{accountToRemove.advertiser_name || accountToRemove.advertiser_id}</strong> akan dihapus dari Finesheet. Otorisasi di TikTok tetap aktif.
+                        </p>
+                        <div className="mt-5 flex flex-wrap justify-end gap-2">
+                            <button type="button" autoFocus onClick={() => setAccountToRemove(null)} className="rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
+                            <button type="button" onClick={() => removeAccount(accountToRemove)} className="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Hapus</button>
+                        </div>
+                    </div>
+                </ModalOverlay>
+            )}
         </section>
     );
 }
@@ -735,7 +681,7 @@ function TiktokAdsCampaignSummary({ analytics, selectedStore, refreshKey }) {
     }, [analytics?.end_date, analytics?.start_date, refreshKey, selectedStore]);
 
     return (
-        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+        <div className={`${profitPanel} px-4 py-3`}>
             <div className="mb-2 flex items-center justify-between gap-3">
                 <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"><BarChart3 size={14} /> Campaign TikTok Ads teratas</p>
                 <span className="text-[10px] text-slate-400">{analytics?.start_date} - {analytics?.end_date}</span>
@@ -749,7 +695,7 @@ function TiktokAdsCampaignSummary({ analytics, selectedStore, refreshKey }) {
                     {campaigns.slice(0, 6).map((campaign) => (
                         <div key={campaign.campaign_id} className="flex items-center justify-between gap-3 text-xs">
                             <span className="min-w-0 truncate text-slate-600 dark:text-slate-300" title={campaign.campaign_name || campaign.campaign_id}>{campaign.campaign_name || campaign.campaign_id}</span>
-                            <span className="shrink-0 font-bold text-orange-600 dark:text-orange-400">{formatRp(campaign.amount)}</span>
+                            <span className="shrink-0 font-bold text-[#604d37] dark:text-[#f2e6d3]">{formatRp(campaign.amount)}</span>
                         </div>
                     ))}
                 </div>
@@ -1015,7 +961,7 @@ export default function ProfitTracker() {
         ...(data?.store_options || []).map((store) => ({
             value: String(store.id),
             label: store.store_name,
-            meta: store.platform,
+            detail: store.platform,
         })),
     ];
     const periodOptions = ANALYTICS_PERIODS.map((period) => ({
@@ -1025,25 +971,22 @@ export default function ProfitTracker() {
 
     return (
         <AppLayout>
-            <div className="min-h-screen min-w-full bg-slate-50 px-1 py-2 transition-colors duration-300 dark:bg-slate-900 sm:px-2">
-                <div className="animate-fade-in-up space-y-8 pb-10">
+            <div className="mx-auto min-w-0 max-w-[1600px]">
+                <div className="space-y-4 sm:space-y-5">
                     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Profit & Cashflow Tracker</h1>
+                            <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">Profit & Cashflow Tracker</h1>
                             <p className="text-sm text-gray-500 dark:text-slate-400">Pantau escrow, HPP, dan profit seluruh toko dalam satu tampilan.</p>
                         </div>
 
                         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                            <div className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                            <div className="inline-flex items-center gap-2 self-start py-1.5">
                                 {realtimeLoading || analyticsLoading || realtimeRefreshing || analyticsRefreshing ? (
                                     <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#304674] motion-reduce:animate-none dark:text-blue-300" aria-hidden="true" />
                                 ) : (
-                                    <span className="relative flex h-2.5 w-2.5">
-                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500" />
-                                    </span>
+                                    <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
                                 )}
-                                <span className="text-xs font-medium text-gray-600 dark:text-slate-300">
+                                <span className="text-xs font-semibold text-[#38465f] dark:text-[#e0e5f0]">
                                     {realtimeLoading || analyticsLoading
                                         ? "Memuat data terbaru..."
                                         : realtimeRefreshing || analyticsRefreshing
@@ -1054,57 +997,58 @@ export default function ProfitTracker() {
                         </div>
                     </div>
 
-                    <section className="space-y-4" aria-labelledby="realtime-finance-title">
-                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <h2 id="realtime-finance-title" className="text-base font-bold text-gray-800 dark:text-white">Real-time Escrow and HPP Data</h2>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Dana aktif berdasarkan status pesanan yang dipilih.</p>
+                    <section className="space-y-3 sm:space-y-4" aria-labelledby="realtime-finance-title">
+                        <div className={profitPanel}>
+                            <div className="px-3.5 pt-3.5 sm:px-5 sm:pt-4">
+                                <h2 id="realtime-finance-title" className={profitSectionTitle}>Real-time Escrow and HPP Data</h2>
+                                <p className={profitNote}>Dana aktif berdasarkan status pesanan yang dipilih.</p>
                             </div>
-                        </div>
 
-                        <div id="tour-escrow-filter" className="flex flex-wrap items-center gap-2">
-                            <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Filter Status Escrow:</span>
-                            {[
-                                ["include_perlu_dikirim", "Perlu Dikirim"],
-                                ["include_dikirim", "Dikirim"],
-                                ["include_return", "Return / Batal Setelah Dikirim"],
-                            ].map(([key, label]) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    onClick={() => toggleFilter(key)}
-                                    className={`rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors ${escrowFilters[key] === 1
-                                        ? "border-[#304674] bg-[#304674] text-white dark:border-blue-600 dark:bg-blue-600"
-                                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                                    }`}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                            <span className="ml-auto text-[10px] italic text-slate-400 dark:text-slate-500">Pesanan selesai tidak masuk saldo real-time.</span>
+                            <div id="tour-escrow-filter" role="group" aria-label="Filter Status Escrow" className="flex flex-wrap items-center gap-2 px-3.5 pb-3.5 pt-2.5 sm:px-5 sm:pb-4">
+                                <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Filter Status Escrow:</span>
+                                {[
+                                    ["include_perlu_dikirim", "Perlu Dikirim"],
+                                    ["include_dikirim", "Dikirim"],
+                                    ["include_return", "Return / Batal Setelah Dikirim"],
+                                ].map(([key, label]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        aria-pressed={escrowFilters[key] === 1}
+                                        onClick={() => toggleFilter(key)}
+                                        className={`min-h-8 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] ${escrowFilters[key] === 1
+                                            ? "border-[#304674] bg-[#304674] text-white dark:border-[#526689] dark:bg-[#334b79]"
+                                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                                        }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                                <span className="w-full text-[11px] text-slate-500 dark:text-slate-400">Pesanan selesai tidak masuk saldo real-time.</span>
+                            </div>
                         </div>
 
                         {realtimeLoading && !data?.stores ? (
                             <SkeletonCards />
                         ) : data?.stores && (
-                            <div id="tour-profit-summary" className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                                <MetricCard
+                            <div id="tour-profit-summary" className="grid gap-2.5 min-[360px]:grid-cols-2 sm:gap-4">
+                                <EscrowMetricCard
                                     label="Total Dana Escrow"
                                     value={data.total_escrow_amount}
                                     orders={data.total_order_count}
                                     activeOrders={data.total_active_order_count}
                                     settledOrders={data.total_settled_order_count}
-                                    icon="savings"
-                                    tone="escrow"
+                                    icon={Wallet}
+                                    tone="navy"
                                 />
-                                <MetricCard
+                                <EscrowMetricCard
                                     label="Total Dana HPP"
                                     value={data.total_hpp_amount}
                                     orders={data.total_order_count}
                                     activeOrders={data.total_active_order_count}
                                     settledOrders={data.total_settled_order_count}
-                                    icon="inventory_2"
-                                    tone="hpp"
+                                    icon={Package}
+                                    tone="slate"
                                 />
                             </div>
                         )}
@@ -1119,15 +1063,15 @@ export default function ProfitTracker() {
                     {data && (
                         <>
                             <section id="tour-store-profit" className="space-y-4" aria-labelledby="store-breakdown-title">
-                                <div className="flex items-center justify-between gap-4">
-                                    <h2 id="store-breakdown-title" className="flex items-center gap-2 font-bold text-gray-800 dark:text-white">
-                                        <span className="material-symbols-rounded text-[#304674] dark:text-blue-400">storefront</span>
+                                <div className={`${profitPanel} ${profitHeader}`}>
+                                    <h2 id="store-breakdown-title" className={`flex items-center gap-2 ${profitSectionTitle}`}>
+                                        <Store size={16} aria-hidden="true" />
                                         Rincian Per Toko
                                     </h2>
                                     <span className="text-right text-xs text-gray-500 dark:text-slate-400">Diurutkan berdasarkan nominal escrow</span>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+                                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
                                     {data.stores?.map((store) => {
                                         const theme = PLATFORM_CONFIG[store.platform] || {
                                             bg: "bg-gray-50",
@@ -1142,14 +1086,14 @@ export default function ProfitTracker() {
                                         ].filter(Boolean);
 
                                         return (
-                                            <div key={store.id} className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-800">
-                                                <div className="mb-4 flex items-start justify-between gap-3">
+                                            <div key={store.id} className={`${profitPanel} flex h-full flex-col p-3.5 sm:p-4`}>
+                                                <div className="mb-3 flex flex-wrap items-start justify-between gap-2.5">
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-lg font-bold shadow-sm ${theme.bg} ${theme.text} ${theme.border}`}>
                                                             {theme.icon}
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <h3 className="truncate text-sm font-bold text-gray-800 dark:text-white" title={store.store_name}>{store.store_name}</h3>
+                                                            <h3 className="break-words text-sm font-bold text-[#304674] dark:text-[#dbeaf8]" title={store.store_name}>{store.store_name}</h3>
                                                             <p className="text-[10px] uppercase text-gray-400 dark:text-slate-500">{store.platform}</p>
                                                             <p className="mt-1 text-[10px] font-medium text-gray-500 dark:text-slate-400">
                                                                 {Number(store.active_order_count || 0).toLocaleString("id-ID")} aktif
@@ -1159,16 +1103,16 @@ export default function ProfitTracker() {
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                                    <span className="text-[11px] font-semibold tabular-nums text-[#304674] dark:text-[#dbeaf8]">
                                                         {store.included_order_count} dalam escrow
                                                     </span>
                                                 </div>
 
                                                 {visibleStatusMetrics.length > 0 && (
-                                                    <div className="mb-4 grid divide-x divide-gray-100 border-y border-gray-100 py-3 dark:divide-slate-700 dark:border-slate-700" style={{ gridTemplateColumns: `repeat(${visibleStatusMetrics.length}, minmax(0, 1fr))` }}>
+                                                    <div className="mb-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${visibleStatusMetrics.length}, minmax(0, 1fr))` }}>
                                                         {visibleStatusMetrics.map((metric) => (
-                                                            <div key={metric.key} className="min-w-0 px-2 first:pl-0 last:pr-0">
-                                                                <p className="text-base font-bold leading-none text-gray-800 dark:text-white">{store.status_counts?.[metric.key] || 0}</p>
+                                                            <div key={metric.key} className={profitSmallTile}>
+                                                                <p className="text-base font-bold leading-none tabular-nums text-[#38465f] dark:text-[#e0e5f0]">{store.status_counts?.[metric.key] || 0}</p>
                                                                 <p className="mt-1 text-[10px] font-medium leading-tight text-gray-500 dark:text-slate-400">{metric.label}</p>
                                                             </div>
                                                         ))}
@@ -1207,10 +1151,10 @@ export default function ProfitTracker() {
                                 }}
                             />
 
-                            <section id="tour-profit-analytics" className="space-y-5 border-t border-slate-200 pt-7 dark:border-slate-700" aria-labelledby="profit-analytics-title" aria-busy={analyticsLoading}>
-                                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                            <section id="tour-profit-analytics" className="space-y-3 sm:space-y-4" aria-labelledby="profit-analytics-title" aria-busy={analyticsLoading}>
+                                <div className={`${profitPanel} ${profitHeader}`}>
                                     <div>
-                                        <h2 id="profit-analytics-title" className="font-bold text-gray-800 dark:text-white">Analisis Profit & Pengeluaran Iklan</h2>
+                                        <h2 id="profit-analytics-title" className={profitSectionTitle}>Analisis Profit & Pengeluaran Iklan</h2>
                                         <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Profit bersih dihitung dari escrow dikurangi HPP dan pengeluaran iklan yang tersedia. Pesanan cancel/return ditampilkan terpisah sebagai informasi.</p>
                                     </div>
 
@@ -1306,22 +1250,15 @@ export default function ProfitTracker() {
                                             refreshKey={tiktokAdsRefreshKey}
                                         />
 
-                                        <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 lg:grid-cols-4">
-                                            {[
-                                                ["Total HPP", formatRp(analytics.totals.hpp_amount), "text-gray-800 dark:text-white"],
-                                                ["Total Escrow", formatRp(analytics.totals.escrow_amount), "text-[#304674] dark:text-blue-400"],
-                                                ["Iklan Marketplace", formatRp(analytics.totals.ad_spend_amount), "text-orange-600 dark:text-orange-400"],
-                                                ["Profit Setelah Iklan", formatRp(analytics.totals.profit_amount), Number(analytics.totals.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"],
-                                            ].map(([label, value, tone], index) => (
-                                                <div key={label} className={`min-w-0 px-4 py-4 ${index % 2 !== 0 ? "border-l" : ""} ${index >= 2 ? "border-t lg:border-t-0" : ""} lg:border-l lg:first:border-l-0 border-slate-100 dark:border-slate-700`}>
-                                                    <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">{label}</p>
-                                                    <p className={`mt-1 truncate text-sm font-bold sm:text-base ${tone}`} title={value}>{value}</p>
-                                                </div>
-                                            ))}
+                                        <div aria-label="Ringkasan analisis profit" role="group" className="grid gap-2.5 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                                            <DashboardMetricCard label="Total HPP" value={formatRp(analytics.totals.hpp_amount)} icon={Package} tone="slate" compact />
+                                            <DashboardMetricCard label="Total Escrow" value={formatRp(analytics.totals.escrow_amount)} icon={Wallet} tone="blue" compact />
+                                            <DashboardMetricCard label="Iklan Marketplace" value={formatRp(analytics.totals.ad_spend_amount)} icon={Megaphone} tone="sand" compact />
+                                            <DashboardMetricCard label="Profit Setelah Iklan" value={formatRp(analytics.totals.profit_amount)} icon={TrendingUp} tone="navy" compact />
                                         </div>
 
                                         {Number(analytics.totals.potential_adjustment_count || 0) > 0 && (
-                                            <div className="flex items-start gap-3 border-l-4 border-amber-400 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-500 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+                                            <div className="flex items-start gap-3 rounded-xl border border-[#e8dfcf] bg-[#f8f4ec] px-4 py-3 text-[#604d37] dark:border-[#534837] dark:bg-[#39332b] dark:text-[#f2e6d3]" role="status">
                                                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                                                 <div className="min-w-0 text-xs leading-relaxed">
                                                     <p className="font-bold">
@@ -1332,10 +1269,10 @@ export default function ProfitTracker() {
                                             </div>
                                         )}
 
-                                        <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 md:block">
-                                            <div className="max-h-[520px] overflow-auto">
-                                                <table className="w-full text-left text-sm">
-                                                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                                        <div className={`${profitPanel} hidden overflow-hidden md:block`}>
+                                            <div role="region" aria-label="Tabel analisis profit" tabIndex={0} className="max-h-[520px] overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6b92b2]">
+                                                <table className="w-full min-w-[720px] text-left text-sm tabular-nums">
+                                                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-[#f3f4f8] text-xs text-[#38465f] dark:border-slate-700 dark:bg-[#2b3243] dark:text-[#e0e5f0]">
                                                         <tr>
                                                             <th className="px-5 py-3 font-semibold">Periode</th>
                                                             <th className="px-5 py-3 text-right font-semibold">Pesanan</th>
@@ -1365,7 +1302,7 @@ export default function ProfitTracker() {
                                                                 </td>
                                                                 <td className="px-5 py-3 text-right font-medium text-slate-700 dark:text-slate-200">{formatRp(point.hpp_amount)}</td>
                                                                 <td className="px-5 py-3 text-right font-medium text-[#304674] dark:text-blue-400">{formatRp(point.escrow_amount)}</td>
-                                                                <td className="px-5 py-3 text-right font-medium text-orange-600 dark:text-orange-400">{formatRp(point.ad_spend_amount)}</td>
+                                                                <td className="px-5 py-3 text-right font-medium text-[#604d37] dark:text-[#f2e6d3]">{formatRp(point.ad_spend_amount)}</td>
                                                                 <td className={`px-5 py-3 text-right font-bold ${Number(point.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{formatRp(point.profit_amount)}</td>
                                                                 <td className="px-3 py-2.5 text-center">
                                                                     <button
@@ -1385,7 +1322,7 @@ export default function ProfitTracker() {
                                                             </tr>
                                                         ))}
                                                     </tbody>
-                                                    <tfoot className="sticky bottom-0 border-t border-slate-200 bg-slate-50 font-bold dark:border-slate-700 dark:bg-slate-900">
+                                                    <tfoot className="sticky bottom-0 border-t border-slate-200 bg-[#eff4f8] font-bold dark:border-slate-700 dark:bg-[#263649]">
                                                         <tr>
                                                             <td className="px-5 py-3 text-slate-700 dark:text-slate-200">Total</td>
                                                             <td className="px-5 py-3 text-right text-slate-700 dark:text-slate-200">
@@ -1398,7 +1335,7 @@ export default function ProfitTracker() {
                                                             </td>
                                                             <td className="px-5 py-3 text-right text-slate-800 dark:text-white">{formatRp(analytics.totals.hpp_amount)}</td>
                                                             <td className="px-5 py-3 text-right text-[#304674] dark:text-blue-400">{formatRp(analytics.totals.escrow_amount)}</td>
-                                                            <td className="px-5 py-3 text-right text-orange-600 dark:text-orange-400">{formatRp(analytics.totals.ad_spend_amount)}</td>
+                                                            <td className="px-5 py-3 text-right text-[#604d37] dark:text-[#f2e6d3]">{formatRp(analytics.totals.ad_spend_amount)}</td>
                                                             <td className={`px-5 py-3 text-right ${Number(analytics.totals.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{formatRp(analytics.totals.profit_amount)}</td>
                                                             <td className="px-3 py-3" />
                                                         </tr>
@@ -1415,9 +1352,9 @@ export default function ProfitTracker() {
                                                     onClick={() => openBreakdown(point)}
                                                     data-testid={`profit-period-mobile-${point.key}`}
                                                     aria-label={`Lihat rincian profit ${formatPeriodLabel(point.key, analytics.granularity)}`}
-                                                    className="block w-full rounded-lg border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600"
+                                                    className={`${profitPanel} block w-full p-3.5 text-left transition-colors hover:border-[#b9d3e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:hover:bg-[#2b3243]`}
                                                 >
-                                                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-700">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-700">
                                                         <p className="text-sm font-bold text-slate-800 dark:text-white">{formatPeriodLabel(point.key, analytics.granularity)}</p>
                                                         <span className="inline-flex items-center gap-1.5">
                                                             <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
@@ -1427,11 +1364,11 @@ export default function ProfitTracker() {
                                                             <ChevronRight size={15} className="text-slate-400" aria-hidden="true" />
                                                         </span>
                                                     </div>
-                                                    <div className="mt-3 grid grid-cols-2 gap-3">
-                                                        <div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">HPP</p><p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{formatRp(point.hpp_amount)}</p></div>
-                                                        <div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">Escrow</p><p className="truncate text-xs font-bold text-[#304674] dark:text-blue-400">{formatRp(point.escrow_amount)}</p></div>
-                                                        <div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">Iklan Marketplace</p><p className="truncate text-xs font-bold text-orange-600 dark:text-orange-400">{formatRp(point.ad_spend_amount)}</p></div>
-                                                        <div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">Profit Bersih</p><p className={`truncate text-xs font-bold ${Number(point.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{formatRp(point.profit_amount)}</p></div>
+                                                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                                                        <div className={profitSmallTile}><p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">HPP</p><p className="break-words text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">{formatRp(point.hpp_amount)}</p></div>
+                                                        <div className={profitSmallTile}><p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">Escrow</p><p className="break-words text-xs font-bold tabular-nums text-[#304674] dark:text-blue-400">{formatRp(point.escrow_amount)}</p></div>
+                                                        <div className={profitSmallTile}><p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">Iklan Marketplace</p><p className="break-words text-xs font-bold tabular-nums text-[#604d37] dark:text-[#f2e6d3]">{formatRp(point.ad_spend_amount)}</p></div>
+                                                        <div className={profitSmallTile}><p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">Profit Bersih</p><p className={`break-words text-xs font-bold tabular-nums ${Number(point.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{formatRp(point.profit_amount)}</p></div>
                                                     </div>
                                                 </button>
                                             ))}

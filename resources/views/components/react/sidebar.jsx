@@ -1,23 +1,11 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "@/navigation";
+import { useLanguage } from "@/localization/LanguageContext";
+import FinesheetLogo from "@/components/FinesheetLogo";
 
-// Hook to get current hash route
-function useCurrentRoute() {
-    const [route, setRoute] = useState(window.location.hash.slice(1) || '/dashboard');
-
-    useEffect(() => {
-        const handleHashChange = () => {
-            setRoute(window.location.hash.slice(1) || '/dashboard');
-        };
-        window.addEventListener('hashchange', handleHashChange);
-        return () => window.removeEventListener('hashchange', handleHashChange);
-    }, []);
-
-    return route;
-}
-
-export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loading..." }, access }) {
-    const currentRoute = useCurrentRoute();
-    const normalizedRoute = currentRoute.split("?")[0];
+export default function Sidebar({ isMobileOpen, closeMobile, access }) {
+    const normalizedRoute = useLocation().split(/[?#]/)[0];
+    const { text: { nav } } = useLanguage();
     const can = (permission) => access?.can?.(permission) ?? true;
 
     const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -102,9 +90,7 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
         );
     };
 
-    const handleNav = (e, path) => {
-        e.preventDefault();
-        window.location.hash = '#' + path;
+    const handleNav = () => {
         if (isMobileOpen) closeMobile();
     };
 
@@ -120,17 +106,14 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
 
             {/* SIDEBAR */}
             <aside
+                id="app-navigation"
                 className={`flex-shrink-0 fixed inset-y-0 left-0 z-[70] flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl lg:shadow-none transition-all duration-300 ease-in-out lg:relative lg:z-[90] lg:translate-x-0
-                ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
+                ${isMobileOpen ? "visible translate-x-0" : "invisible -translate-x-full lg:visible"}
                 ${sidebarCollapsed ? "w-[70px]" : "w-64"}`}
             >
                 {/* MOBILE DRAWER HEADER */}
                 <div className="flex items-center justify-between px-4 h-16 border-b border-slate-200 dark:border-slate-800 lg:hidden flex-shrink-0 bg-white dark:bg-slate-900">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                            <span className="font-normal">fine</span>sheet
-                        </span>
-                    </div>
+                    <FinesheetLogo />
                     <button
                         onClick={closeMobile}
                         className="p-2 -mr-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none active:scale-95"
@@ -142,7 +125,10 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
 
                 {/* COLLAPSE BUTTON */}
                 <button
+                    type="button"
                     onClick={toggleSidebar}
+                    aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+                    aria-expanded={!sidebarCollapsed}
                     className="hidden lg:flex absolute -right-4 top-1/2 w-10 h-10 aspect-square bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full items-center justify-center text-slate-400 hover:text-[#304674] dark:hover:text-blue-400 hover:border-[#304674] shadow-md transition-all duration-300 z-50 focus:outline-none"
                 >
                     <span
@@ -154,82 +140,82 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
 
                 {/* NAVIGATION */}
                 <div className="flex-1 px-3 py-4 lg:py-6 space-y-1.5 overflow-y-auto overflow-x-hidden hide-scrollbar">
-                    {can('dashboard.view') && <a href="#/dashboard" onClick={(e) => handleNav(e, '/dashboard')} className={navItemClass('/dashboard')}>
+                    {can('dashboard.view') && <a href="/dashboard" onClick={handleNav} className={navItemClass('/dashboard')}>
                         <span className="material-symbols-rounded text-xl">
                             space_dashboard
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Dashboard
+                                {nav.dashboard}
                             </span>
                         )}
-                        {renderTooltip("Dashboard")}
+                        {renderTooltip(nav.dashboard)}
                     </a>}
 
-                    {can('stores.view') && <a href="#/stores" onClick={(e) => handleNav(e, '/stores')} className={navItemClass('/stores')}>
+                    {can('stores.view') && <a href="/stores" onClick={handleNav} className={navItemClass('/stores')}>
                         <span className="material-symbols-rounded text-xl shrink-0">
                             store
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Your Stores
+                                {nav.stores}
                             </span>
                         )}
-                        {renderTooltip("Your Stores")}
+                        {renderTooltip(nav.stores)}
                     </a>}
 
-                    {can('products.view') && <a href="#/products" onClick={(e) => handleNav(e, '/products')} className={navItemClass('/products')}>
+                    {can('products.view') && <a href="/products" onClick={handleNav} className={navItemClass('/products')}>
                         <span className="material-symbols-rounded text-xl shrink-0">
                             apparel
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Your Products
+                                {nav.products}
                             </span>
                         )}
-                        {renderTooltip("Your Products")}
+                        {renderTooltip(nav.products)}
                     </a>}
 
-                    {can('products.view') && <a href="#/stock-management" onClick={(e) => handleNav(e, '/stock-management')} className={navItemClass('/stock-management')}>
+                    {can('stock.view') && <a href="/stock-management" onClick={handleNav} className={navItemClass('/stock-management')}>
                         <span className="material-symbols-rounded text-xl shrink-0">
                             inventory_2
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Stock Management
+                                {nav.stock}
                             </span>
                         )}
-                        {renderTooltip("Stock Management")}
+                        {renderTooltip(nav.stock)}
                     </a>}
 
-                    {can('products.boost.manage') && <a href="#/shopee-boost" onClick={(e) => handleNav(e, '/shopee-boost')} className={navItemClass('/shopee-boost')}>
+                    {can('products.boost.manage') && <a href="/shopee-boost" onClick={handleNav} className={navItemClass('/shopee-boost')}>
                         <span className="material-symbols-rounded text-xl shrink-0">trending_up</span>
-                        {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">Naikkan Produk</span>}
-                        {renderTooltip("Naikkan Produk")}
+                        {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">{nav.boost}</span>}
+                        {renderTooltip(nav.boost)}
                     </a>}
 
-                    {can('orders.view') && <a href="#/orders" onClick={(e) => handleNav(e, '/orders')} className={navItemClass('/orders')}>
+                    {can('orders.view') && <a href="/orders" onClick={handleNav} className={navItemClass('/orders')}>
                         <span className="material-symbols-rounded text-xl shrink-0">
                             shopping_cart
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Order List
+                                {nav.orders}
                             </span>
                         )}
-                        {renderTooltip("Order List")}
+                        {renderTooltip(nav.orders)}
                     </a>}
 
-                    {can('fulfillment.settings.manage') && <a href="#/fulfillment-settings" onClick={(e) => handleNav(e, '/fulfillment-settings')} className={navItemClass('/fulfillment-settings')}>
+                    {can('fulfillment.settings.manage') && <a href="/fulfillment-settings" onClick={handleNav} className={navItemClass('/fulfillment-settings')}>
                         <span className="material-symbols-rounded text-xl shrink-0">
                             package_2
                         </span>
                         {!sidebarCollapsed && (
                             <span className="font-medium whitespace-nowrap text-sm">
-                                Fulfillment Settings
+                                {nav.fulfillment}
                             </span>
                         )}
-                        {renderTooltip("Fulfillment Settings")}
+                        {renderTooltip(nav.fulfillment)}
                     </a>}
 
                     <div className="my-4 border-t border-slate-100 dark:border-slate-800 mx-2"></div>
@@ -237,7 +223,10 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
                     {/* FINANCE */}
                     {(can('finance.profit.view') || can('finance.payable.manage') || can('finance.cashflow.manage')) && <div>
                         <button
+                            type="button"
                             onClick={() => toggleMenu("finance")}
+                            aria-label={nav.finance}
+                            aria-expanded={!sidebarCollapsed && Boolean(openSubmenus.finance)}
                             className={expandListClass("finance", ['/profit-tracker', '/payable', '/balance-sheet', '/cashflow'])}
                         >
                             <div className="flex items-center gap-3">
@@ -246,7 +235,7 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
                                 </span>
                                 {!sidebarCollapsed && (
                                     <span className="whitespace-nowrap">
-                                        Finance
+                                        {nav.finance}
                                     </span>
                                 )}
                             </div>
@@ -257,42 +246,42 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
                                     expand_more
                                 </span>
                             )}
-                            {renderTooltip("Finance")}
+                            {renderTooltip(nav.finance)}
                         </button>
                         {openSubmenus.finance && !sidebarCollapsed && (
                             <div className="flex flex-col gap-1 mt-1 ml-6 pl-4 border-l-2 border-gray-300 dark:border-slate-700 overflow-hidden">
                                 {can('finance.profit.view') && <a
-                                    href="#/profit-tracker"
-                                    onClick={(e) => handleNav(e, '/profit-tracker')}
+                                    href="/profit-tracker"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/profit-tracker')}
                                 >
-                                    Profit Tracker
+                                    {nav.profit}
                                 </a>}
                                 {can('finance.payable.manage') && <a
-                                    href="#/payable"
-                                    onClick={(e) => handleNav(e, '/payable')}
+                                    href="/payable"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/payable')}
                                 >
-                                    Suppliers Transactions
+                                    {nav.suppliers}
                                 </a>}
                                 {can('finance.cashflow.manage') && <a
-                                    href="#/balance-sheet"
-                                    onClick={(e) => handleNav(e, '/balance-sheet')}
+                                    href="/balance-sheet"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/balance-sheet')}
                                 >
-                                    Balance Sheet
+                                    {nav.balance}
                                 </a>}
                                 {can('finance.cashflow.manage') && <a
-                                    href="#/cashflow"
-                                    onClick={(e) => handleNav(e, '/cashflow')}
+                                    href="/cashflow"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/cashflow')}
                                 >
-                                    Cashflow
+                                    {nav.cashflow}
                                 </a>}
 {/* 
                                 <a
-                                    href="#/ads"
-                                    onClick={(e) => handleNav(e, '/ads')}
+                                    href="/ads"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/ads')}
                                 >
                                     Ads
@@ -304,10 +293,10 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
                     {access?.is_owner_mode && (
                         <>
                             <div className="my-4 border-t border-slate-100 dark:border-slate-800 mx-2"></div>
-                            <a href="#/team-access" onClick={(e) => handleNav(e, '/team-access')} className={navItemClass('/team-access')}>
+                            <a href="/team-access" onClick={handleNav} className={navItemClass('/team-access')}>
                                 <span className="material-symbols-rounded text-xl shrink-0">admin_panel_settings</span>
-                                {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">Tim & Hak Akses</span>}
-                                {renderTooltip("Tim & Hak Akses")}
+                                {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">{nav.team}</span>}
+                                {renderTooltip(nav.team)}
                             </a>
                         </>
                     )}
@@ -340,11 +329,11 @@ export default function Sidebar({ isMobileOpen, closeMobile, user = { name: "Loa
                         {openSubmenus.orders && !sidebarCollapsed && (
                             <div className="flex flex-col gap-1 mt-1 ml-6 pl-4 border-l-2 border-gray-300 dark:border-slate-700 overflow-hidden">
                                 <a
-                                    href="#/orders"
-                                    onClick={(e) => handleNav(e, '/orders')}
+                                    href="/orders"
+                                    onClick={handleNav}
                                     className={submenuItemClass('/orders')}
                                 >
-                                    Order List
+                                    {nav.orders}
                                 </a>
                             </div>
                         )}

@@ -943,7 +943,7 @@ class PayableController extends Controller
         $postShipmentAdjustmentIds = PayableEvent::where('user_id', $userId)
             ->whereIn('source_id', $sourceIds)
             ->where(function ($q) {
-                $q->whereIn('source_type', ['RETURN_ORDER', 'FAILED_DELIVERY', 'SELLER_LATE_CANCEL'])
+                $q->whereIn('source_type', ['RETURN_ORDER', 'FAILED_DELIVERY', 'SELLER_LATE_CANCEL', 'BUYER_CANCEL', 'ORDER_CANCEL'])
                     ->orWhere(fn ($manual) => $manual->where('platform', 'Manual')->where('source_type', 'MANUAL_CANCEL'));
             })
             ->pluck('source_id')

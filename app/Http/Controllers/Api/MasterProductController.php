@@ -28,6 +28,8 @@ class MasterProductController extends Controller
 {
     private bool $canViewHpp = true;
 
+    private ?array $stockProfileScope = null;
+
     public function components(Request $request, AccessControlService $access)
     {
         $this->canViewHpp = $access->allows($request, 'products.hpp.view');
@@ -118,6 +120,7 @@ class MasterProductController extends Controller
             'variant_clusters' => ['nullable', 'array', 'max:100'],
             'variant_clusters.*' => ['string', 'max:160'],
             'supplier_id' => ['nullable', 'string', 'max:40'],
+            'stock_profile_id' => ['nullable', 'integer', 'min:0'],
         ]);
         $userId = $request->user()->id;
         $search = trim((string) ($data['search'] ?? ''));
@@ -130,6 +133,14 @@ class MasterProductController extends Controller
         $baseQuery = MasterProductVariant::query()
             ->where('user_id', $userId)
             ->whereHas('masterProduct', fn (Builder $query) => $query->where('source', 'manual'));
+
+        $this->stockProfileScope = $access->stockProfileIds($request);
+        $access->scopeStock($baseQuery, $this->stockProfileScope);
+        if (isset($data['stock_profile_id'])) {
+            $profileId = (int) $data['stock_profile_id'];
+            $access->assertStockProfileAllowed($this->stockProfileScope, $profileId);
+            $profileId === 0 ? $baseQuery->whereNull('stock_profile_id') : $baseQuery->where('stock_profile_id', $profileId);
+        }
 
         $baseQuery = $this->applyCatalogFilters(
             $baseQuery,
@@ -172,13 +183,15 @@ class MasterProductController extends Controller
         ]);
     }
 
-    public function filters(Request $request, MasterProductClusterService $clusterService)
+    public function filters(Request $request, MasterProductClusterService $clusterService, AccessControlService $access)
     {
         $userId = $request->user()->id;
-        $allVariants = MasterProductVariant::query()
+        $variants = MasterProductVariant::query()
             ->where('user_id', $userId)
-            ->whereHas('masterProduct', fn (Builder $query) => $query->where('source', 'manual'))
-            ->get(['product_cluster_key', 'variant_cluster_keys']);
+            ->whereHas('masterProduct', fn (Builder $query) => $query->where('source', 'manual'));
+        $scope = $request->routeIs('inventory.filters') ? $access->stockProfileIds($request) : null;
+        $access->scopeStock($variants, $scope);
+        $allVariants = $variants->get(['product_cluster_key', 'variant_cluster_keys', 'supplier_id']);
 
         return response()->json([
             'product_clusters' => $allVariants
@@ -205,6 +218,7 @@ class MasterProductController extends Controller
                 ->values(),
             'suppliers' => Supplier::query()
                 ->where('user_id', $userId)
+                ->when($scope !== null, fn ($query) => $query->whereIn('id', $allVariants->pluck('supplier_id')->filter()->unique()))
                 ->orderBy('name')
                 ->get(['id', 'name']),
         ]);
@@ -771,6 +785,10 @@ class MasterProductController extends Controller
         abort_unless($access->allows($request, 'products.stock.manage'), 403);
         $product = $this->ownedProduct($request, $productId);
         $variant = $product->variants()->findOrFail($variantId);
+        $this->stockProfileScope = $access->stockProfileIds($request);
+        $access->assertStockProfileAllowed($this->stockProfileScope, $variant->stock_profile_id);
+        $this->canViewHpp = $access->allows($request, 'products.hpp.view');
+        abort_if($variant->isDropship(), 422, 'Stok Dropship dikelola oleh supplier.');
         if ($variant->is_bundle) {
             throw ValidationException::withMessages([
                 'on_hand' => 'Persediaan bundle dihitung otomatis dari komponen.',
@@ -809,7 +827,10 @@ class MasterProductController extends Controller
             ->with($this->variantRelations(false))
             ->findOrFail($variantId);
 
-        return response()->json($this->formatInventory($variant, $product));
+        $this->stockProfileScope = $access->stockProfileIds($request);
+        $access->assertStockProfileAllowed($this->stockProfileScope, $variant->stock_profile_id);
+
+        return response()->json($this->formatInventory($variant, $product, $request, $access));
     }
 
     public function adjustInventory(
@@ -822,8 +843,13 @@ class MasterProductController extends Controller
         AccessControlService $access
     ) {
         abort_unless($access->allows($request, 'products.stock.manage'), 403);
+        abort_unless($access->allows($request, 'stock.skus.view'), 403);
         $product = $this->ownedProduct($request, $productId);
         $variant = $product->variants()->findOrFail($variantId);
+        $this->stockProfileScope = $access->stockProfileIds($request);
+        $access->assertStockProfileAllowed($this->stockProfileScope, $variant->stock_profile_id);
+        $this->canViewHpp = $access->allows($request, 'products.hpp.view');
+        abort_if($variant->isDropship(), 422, 'Stok Dropship dikelola oleh supplier.');
         if ($variant->is_bundle) {
             throw ValidationException::withMessages([
                 'action' => 'Persediaan bundle dihitung otomatis dari komponen.',
@@ -831,10 +857,11 @@ class MasterProductController extends Controller
         }
 
         $data = $request->validate([
-            'action' => ['required', Rule::in(['stock_opname', 'stock_in', 'stock_out'])],
+            'action' => ['required', Rule::in(['stock_opname', 'stock_in', 'stock_out', 'production_in'])],
             'quantity' => ['required', 'integer', 'min:0'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
+        abort_if($data['action'] === 'production_in' && $variant->stockProfile?->kind !== 'production', 422, 'Hasil produksi hanya untuk profil Produksi Sendiri.');
         if ($data['action'] !== 'stock_opname' && (int) $data['quantity'] < 1) {
             throw ValidationException::withMessages([
                 'quantity' => 'Jumlah stok minimal 1.',
@@ -854,7 +881,12 @@ class MasterProductController extends Controller
                 (int) $data['quantity'],
                 $data['action'] === 'stock_out' ? 'out' : 'in',
                 null,
-                $data['notes'] ?? ($data['action'] === 'stock_out' ? 'Pengurangan stok manual' : 'Penambahan stok manual')
+                $data['notes'] ?? match ($data['action']) {
+                    'production_in' => 'Hasil produksi',
+                    'stock_out' => 'Pengurangan stok manual',
+                    default => 'Penambahan stok manual',
+                },
+                $data['action'] === 'production_in',
             );
         }
 
@@ -865,9 +897,10 @@ class MasterProductController extends Controller
             'message' => match ($data['action']) {
                 'stock_opname' => 'Stock opname berhasil disimpan.',
                 'stock_out' => 'Stok berhasil dikurangi.',
+                'production_in' => 'Hasil produksi berhasil dicatat.',
                 default => 'Stok berhasil ditambahkan.',
             },
-            ...$this->formatInventory($variant, $product),
+            ...$this->formatInventory($variant, $product, $request, $access),
         ]);
     }
 
@@ -877,10 +910,12 @@ class MasterProductController extends Controller
         int $variantId,
         MasterSkuSyncService $skuSync,
         StockSyncService $stockSync,
-        BundleInventoryService $bundleInventory
+        BundleInventoryService $bundleInventory,
+        AccessControlService $access
     ) {
         $product = $this->ownedProduct($request, $productId);
         $variant = $product->variants()->findOrFail($variantId);
+        $access->assertStockProfileAllowed($access->stockProfileIds($request), $variant->stock_profile_id);
         if ($variant->is_bundle) {
             $queued = $bundleInventory->refreshBundle($variant)['queued_updates'];
         } else {
@@ -900,7 +935,8 @@ class MasterProductController extends Controller
         Request $request,
         MasterSkuSyncService $skuSync,
         StockSyncService $stockSync,
-        BundleInventoryService $bundleInventory
+        BundleInventoryService $bundleInventory,
+        AccessControlService $access
     ) {
         $data = $request->validate([
             'variant_ids' => ['nullable', 'array', 'min:1', 'max:2000'],
@@ -919,10 +955,19 @@ class MasterProductController extends Controller
         $variants = ! empty($data['variant_ids'])
             ? $this->ownedVariants($request, $data['variant_ids'])
             : $this->ownedVariantsByCluster($request, $data);
+        if ($data['field'] === 'stock') {
+            $scope = $access->stockProfileIds($request);
+            foreach ($variants as $variant) {
+                $access->assertStockProfileAllowed($scope, $variant->stock_profile_id);
+            }
+        }
         if ($variants->contains('is_bundle', true)) {
             throw ValidationException::withMessages([
                 'variant_ids' => 'Stok dan HPP bundle dihitung otomatis dari komponen. Keluarkan SKU bundle dari pilihan.',
             ]);
+        }
+        if ($data['field'] === 'stock' && $variants->contains(fn (MasterProductVariant $variant) => $variant->isDropship())) {
+            throw ValidationException::withMessages(['variant_ids' => 'Keluarkan SKU Dropship dari pilihan stock opname.']);
         }
         $value = $data['field'] === 'stock' ? (int) $data['value'] : (float) $data['value'];
         $queued = 0;
@@ -1085,13 +1130,18 @@ class MasterProductController extends Controller
         Request $request,
         MasterSkuSyncService $skuSync,
         StockSyncService $stockSync,
-        BundleInventoryService $bundleInventory
+        BundleInventoryService $bundleInventory,
+        AccessControlService $access
     ) {
         $data = $request->validate([
             'variant_ids' => ['required', 'array', 'min:1', 'max:2000'],
             'variant_ids.*' => ['required', 'integer', 'distinct'],
         ]);
         $variants = $this->ownedVariants($request, $data['variant_ids']);
+        $scope = $access->stockProfileIds($request);
+        foreach ($variants as $variant) {
+            $access->assertStockProfileAllowed($scope, $variant->stock_profile_id);
+        }
         if ($variants->count() > 100) {
             $chunks = $variants->pluck('id')->chunk(100);
             $chunks->each(
@@ -1350,13 +1400,15 @@ class MasterProductController extends Controller
         $existingVariants ??= collect();
         $canEditHpp = $access->allows($request, 'products.hpp.edit');
         $canManageStock = $access->allows($request, 'products.stock.manage');
+        $stockScope = $access->stockProfileIds($request);
         $canManageSupplier = $access->allows($request, 'products.supplier.manage');
 
         return collect($definitions)->map(function (array $definition) use (
             $existingVariants,
             $canEditHpp,
             $canManageStock,
-            $canManageSupplier
+            $canManageSupplier,
+            $stockScope
         ) {
             $existing = ! empty($definition['id'])
                 ? $existingVariants->get((int) $definition['id'])
@@ -1365,7 +1417,7 @@ class MasterProductController extends Controller
             if (! $canEditHpp) {
                 $definition['hpp'] = (float) ($existing?->hpp ?? 0);
             }
-            if (! $canManageStock) {
+            if (! $canManageStock || $existing?->isDropship() || ($stockScope !== null && ! in_array($existing?->stock_profile_id ?? 0, $stockScope, true))) {
                 $definition['stock'] = (int) ($existing?->on_hand ?? 0);
             }
             if (! $canManageSupplier) {
@@ -1560,6 +1612,7 @@ class MasterProductController extends Controller
     {
         $relations = [
             'supplier',
+            'stockProfile',
             'syncGroup.members.store',
             'syncGroup.members.product',
             'syncGroup.members.variant',
@@ -1637,6 +1690,13 @@ class MasterProductController extends Controller
             'barcode' => $variant->barcode,
             'supplier_id' => $variant->supplier_id,
             'supplier_name' => $variant->supplier?->name,
+            'stock_profile_id' => $variant->stock_profile_id,
+            'stock_profile_name' => $variant->stockProfile?->name,
+            'stock_profile_kind' => $variant->stockProfile?->kind,
+            'marketplace_stock' => $variant->isDropship()
+                ? $members->map(fn ($member) => $member->variant_product_id ? $member->variant?->stock : $member->product?->stock)
+                    ->filter(fn ($stock) => $stock !== null)->min()
+                : null,
             'hpp' => $this->canViewHpp ? (float) $variant->hpp : null,
             'stock' => $variant->availableStock(),
             'available_stock' => $variant->availableStock(),
@@ -1645,7 +1705,8 @@ class MasterProductController extends Controller
             'reserved_stock' => (int) $variant->reserved_stock,
             'is_active' => $variant->is_active,
             'is_bundle' => $variant->is_bundle,
-            'components' => $variant->bundleComponents->map(function ($component) {
+            'components' => $variant->bundleComponents->filter(fn ($component) => $this->stockProfileScope === null
+                || in_array($component->componentVariant?->stock_profile_id ?? 0, $this->stockProfileScope, true))->map(function ($component) {
                 $componentVariant = $component->componentVariant;
 
                 return [
@@ -1676,11 +1737,13 @@ class MasterProductController extends Controller
         return "CASE WHEN {$position} > 0 THEN {$position} ELSE 0 END";
     }
 
-    private function formatInventory(MasterProductVariant $variant, MasterProduct $product): array
+    private function formatInventory(MasterProductVariant $variant, MasterProduct $product, Request $request, AccessControlService $access): array
     {
-        $movements = InventoryMovement::query()
+        $query = InventoryMovement::query()
             ->where('user_id', $product->user_id)
-            ->where('master_product_variant_id', $variant->id)
+            ->where('master_product_variant_id', $variant->id);
+        $access->scopeStock($query, $this->stockProfileScope);
+        $movements = $access->allows($request, 'stock.movements.view') ? $query
             ->latest('occurred_at')
             ->latest('id')
             ->limit(100)
@@ -1698,7 +1761,7 @@ class MasterProductController extends Controller
                 'notes' => $movement->notes,
                 'occurred_at' => $movement->occurred_at?->toIso8601String(),
             ])
-            ->values();
+            ->values() : [];
 
         return [
             'variant' => $this->formatVariant($variant, $product),

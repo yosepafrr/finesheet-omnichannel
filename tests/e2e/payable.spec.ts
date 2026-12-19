@@ -52,7 +52,7 @@ test.describe('Supplier Payables & Payments', () => {
   });
 
   test('Payable Rekap UI - Aksi Lainnya Dropdown & Tandai Lunas', async ({ page }) => {
-    await page.goto('/#/payable');
+    await page.goto('/payable');
     await page.waitForTimeout(1000);
 
     // Click "Aksi Lainnya" button (it should be visible on desktop or inside the card)

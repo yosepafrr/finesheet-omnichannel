@@ -98,6 +98,8 @@ class DashboardStatsTest extends TestCase
             ->assertJsonPath('gmv_today', 120_000)
             ->assertJsonPath('profit_today', 50_000)
             ->assertJsonCount(7, 'profit_trend')
+            ->assertJsonPath('profit_trend.6.date_iso', '2026-10-20')
+            ->assertJsonPath('order_trend.6.date_iso', '2026-10-20')
             ->assertJsonPath('profit_trend.6.profit_amount', 50_000);
 
         $profitResponse

@@ -1,6 +1,14 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ModalPortalContext } from "@/components/ui/ModalOverlay";
+
+function SelectIcon({ icon: Icon, size }) {
+    return typeof Icon === "string"
+        ? <span className="material-symbols-rounded" style={{ fontSize: size }}>{Icon}</span>
+        : <Icon size={size} />;
+}
 
 export default function FinesheetSelect({
     value,
@@ -17,19 +25,29 @@ export default function FinesheetSelect({
     showIcon = true,
     showOptionIcons = true,
     menuMinWidth = 220,
+    multiple = false,
+    displayLabel,
 }) {
     const [open, setOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
+    const modalPortalTarget = useContext(ModalPortalContext);
     const buttonRef = useRef(null);
     const menuRef = useRef(null);
+    const keyboardStart = useRef(null);
     const listboxId = useId();
     const selected = options.find((option) => String(option.value) === String(value));
+    const isOptionSelected = (option) => {
+        if (!multiple) return String(option.value) === String(value);
+        if (option.clearSelection) return value.length === 0;
+        if (option.groupValues) return option.groupValues.length > 0 && option.groupValues.every((item) => value.includes(item));
+        return value.includes(option.value);
+    };
 
     const updatePosition = () => {
         const rect = buttonRef.current?.getBoundingClientRect();
         if (!rect) return;
 
-        const width = Math.max(rect.width, menuMinWidth);
+        const width = Math.min(window.innerWidth - 16, Math.max(rect.width, menuMinWidth));
         const estimatedHeight = Math.min(240, Math.max(52, options.length * 48 + 12));
         const renderedHeight = menuRef.current?.getBoundingClientRect().height;
         const menuHeight = renderedHeight > 0 ? renderedHeight : estimatedHeight;
@@ -48,6 +66,14 @@ export default function FinesheetSelect({
         if (!open) return undefined;
 
         updatePosition();
+        if (keyboardStart.current) {
+            const items = menuRef.current?.querySelectorAll('[role="option"]:not(:disabled)');
+            if (items?.length) {
+                const selectedItem = menuRef.current.querySelector('[aria-selected="true"]:not(:disabled)');
+                (selectedItem || items[keyboardStart.current === "ArrowUp" ? items.length - 1 : 0]).focus({ preventScroll: true });
+            }
+            keyboardStart.current = null;
+        }
         const closeOnOutside = (event) => {
             if (!menuRef.current?.contains(event.target) && !buttonRef.current?.contains(event.target)) {
                 setOpen(false);
@@ -60,29 +86,62 @@ export default function FinesheetSelect({
             }
         };
         const closeOnResize = () => setOpen(false);
-        const closeOnOutsideScroll = (event) => {
+        const updateOnOutsideScroll = (event) => {
             if (menuRef.current?.contains(event.target)) return;
-            setOpen(false);
+            const rect = buttonRef.current?.getBoundingClientRect();
+            if (!rect || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+                setOpen(false);
+            } else {
+                updatePosition();
+            }
         };
 
         document.addEventListener("mousedown", closeOnOutside);
         document.addEventListener("keydown", closeOnEscape);
         window.addEventListener("resize", closeOnResize);
-        window.addEventListener("scroll", closeOnOutsideScroll, true);
+        window.addEventListener("scroll", updateOnOutsideScroll, true);
 
         return () => {
             document.removeEventListener("mousedown", closeOnOutside);
             document.removeEventListener("keydown", closeOnEscape);
             window.removeEventListener("resize", closeOnResize);
-            window.removeEventListener("scroll", closeOnOutsideScroll, true);
+            window.removeEventListener("scroll", updateOnOutsideScroll, true);
         };
     }, [open]);
 
     const selectOption = (option) => {
         if (option.disabled) return;
+        if (multiple) {
+            if (option.groupValues) {
+                onChange(isOptionSelected(option) ? [] : option.groupValues);
+                return;
+            }
+            onChange(option.clearSelection ? [] : isOptionSelected(option)
+                ? value.filter((item) => item !== option.value)
+                : [...value, option.value]);
+            return;
+        }
         onChange(option.value);
         setOpen(false);
         buttonRef.current?.focus();
+    };
+
+    const handleMenuKey = (event) => {
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            setOpen(false);
+            buttonRef.current?.focus();
+            return;
+        }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+
+        const items = [...event.currentTarget.querySelectorAll('[role="option"]:not(:disabled)')];
+        if (!items.length) return;
+        event.preventDefault();
+        const index = items.indexOf(document.activeElement);
+        const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+            : (index + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+        items[nextIndex]?.focus();
     };
 
     return (
@@ -98,24 +157,30 @@ export default function FinesheetSelect({
                 disabled={disabled}
                 onClick={() => setOpen((current) => !current)}
                 onKeyDown={(event) => {
-                    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key) && !open) {
+                    if (event.key === "Escape" && open) {
+                        event.stopPropagation();
+                        setOpen(false);
+                    } else if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key) && !open) {
                         event.preventDefault();
+                        keyboardStart.current = event.key;
                         setOpen(true);
+                    } else if (["ArrowDown", "ArrowUp"].includes(event.key) && open) {
+                        event.preventDefault();
+                        menuRef.current?.querySelector('[aria-selected="true"]:not(:disabled), [role="option"]:not(:disabled)')?.focus();
                     }
                 }}
                 className={`fs-select-trigger ${compact ? "fs-select-trigger-compact" : ""} ${open ? "fs-select-trigger-open" : ""} ${triggerClassName}`}
             >
                 {showIcon && (
                     <span className="fs-select-icon" aria-hidden="true">
-                        <span className="material-symbols-rounded text-[17px]">{icon}</span>
+                        <SelectIcon icon={icon} size={17} />
                     </span>
                 )}
-                <span className={`min-w-0 flex-1 truncate text-left ${selected ? "text-slate-800 dark:text-slate-100" : "text-slate-400"}`}>
-                    {selected?.label || placeholder}
+                <span className={`min-w-0 flex-1 truncate text-left ${displayLabel || selected ? "text-slate-800 dark:text-slate-100" : "text-slate-400"}`}>
+                    {displayLabel || selected?.label || placeholder}
                 </span>
-                <span className={`material-symbols-rounded text-[19px] text-slate-400 transition-transform duration-200 ${open ? "rotate-180 text-[#304674] dark:text-blue-300" : ""}`} aria-hidden="true">
-                    expand_more
-                </span>
+                {multiple && value.length > 0 && <span aria-hidden="true" className="shrink-0 rounded-full bg-[#304674]/10 px-1.5 py-0.5 text-[10px] tabular-nums text-[#304674] dark:bg-blue-400/15 dark:text-blue-200">{value.length}</span>}
+                <ChevronDown size={17} className={`shrink-0 text-slate-400 transition-transform duration-200 ${open ? "rotate-180 text-[#304674] dark:text-blue-300" : ""}`} aria-hidden="true" />
             </button>
 
             {typeof document !== "undefined" && createPortal(
@@ -125,6 +190,9 @@ export default function FinesheetSelect({
                             ref={menuRef}
                             id={listboxId}
                             role="listbox"
+                            aria-label={ariaLabel || placeholder}
+                            aria-multiselectable={multiple || undefined}
+                            onKeyDown={handleMenuKey}
                             initial={{ opacity: 0, y: -6, scale: 0.985 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -4, scale: 0.99 }}
@@ -136,7 +204,7 @@ export default function FinesheetSelect({
                                 <p className="px-3 py-2 text-sm text-slate-400">Belum ada pilihan tersedia.</p>
                             )}
                             {options.map((option) => {
-                                const isSelected = String(option.value) === String(value);
+                                const isSelected = isOptionSelected(option);
                                 return (
                                     <button
                                         key={option.value}
@@ -145,21 +213,23 @@ export default function FinesheetSelect({
                                         aria-selected={isSelected}
                                         disabled={option.disabled}
                                         onClick={() => selectOption(option)}
-                                        className={`group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition ${isSelected ? "bg-[#304674]/8 font-semibold text-[#304674] dark:bg-blue-400/15 dark:text-blue-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/70"}`}
+                                        className={`group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#304674]/40 dark:focus-visible:ring-blue-300/50 ${isSelected ? "bg-[#304674]/10 font-semibold text-[#304674] dark:bg-blue-400/15 dark:text-blue-200" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/70"}`}
                                     >
                                         {showOptionIcons && (
-                                            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition ${isSelected ? "bg-[#304674] text-white" : "bg-slate-100 text-slate-400 group-hover:bg-[#304674]/10 group-hover:text-[#304674] dark:bg-slate-700 dark:text-slate-300"}`}>
-                                                <span className="material-symbols-rounded text-[16px]">{isSelected ? "check" : (option.icon || icon)}</span>
+                                            <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition ${isSelected ? "bg-[#304674] text-white" : "bg-slate-100 text-slate-400 group-hover:bg-[#304674]/10 group-hover:text-[#304674] dark:bg-slate-700 dark:text-slate-300"}`}>
+                                                <SelectIcon icon={isSelected ? Check : option.icon || icon} size={16} />
                                             </span>
                                         )}
-                                        <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                        <span lang={option.lang} className="min-w-0 flex-1 truncate">{option.label}</span>
+                                        {option.detail && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-300">{option.detail}</span>}
+                                        {!showOptionIcons && isSelected && <Check size={16} aria-hidden="true" />}
                                     </button>
                                 );
                             })}
                         </motion.div>
                     )}
                 </AnimatePresence>,
-                document.body,
+                modalPortalTarget || document.body,
             )}
         </div>
     );

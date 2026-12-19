@@ -16,7 +16,7 @@ class VerifyAccountEmail extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = rtrim(config('app.url'), '/').'/#/profile?'.http_build_query([
+        $url = rtrim(config('app.url'), '/').'/profile?'.http_build_query([
             'verification' => $this->verificationId, 'email_token' => $this->token,
         ], '', '&', PHP_QUERY_RFC3986);
 

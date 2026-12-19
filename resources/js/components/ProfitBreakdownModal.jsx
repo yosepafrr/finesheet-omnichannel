@@ -6,13 +6,17 @@ import {
     ChevronRight,
     LoaderCircle,
     Megaphone,
+    Package,
+    TrendingUp,
+    Wallet,
     PackageX,
     ReceiptText,
     RotateCcw,
     X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import ModalOverlay from "@/components/ui/ModalOverlay";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
 
 function formatRp(value) {
     return "Rp " + Math.abs(Number(value || 0)).toLocaleString("id-ID");
@@ -113,7 +117,7 @@ function EventRow({ event, onOpenOrder }) {
                             {event.campaigns.slice(0, 3).map((campaign) => (
                                 <div key={campaign.id} className="flex min-w-0 items-center justify-between gap-3 text-[10px]">
                                     <span className="truncate text-slate-500 dark:text-slate-400" title={campaign.name || campaign.id}>{campaign.name || campaign.id}</span>
-                                    <span className="shrink-0 font-bold text-orange-600 dark:text-orange-400">{formatRp(campaign.amount)}</span>
+                                    <span className="shrink-0 font-bold text-[#604d37] dark:text-[#f2e6d3]">{formatRp(campaign.amount)}</span>
                                 </div>
                             ))}
                             {event.campaigns.length > 3 && <p className="text-[10px] font-semibold text-slate-400">+{event.campaigns.length - 3} campaign lainnya</p>}
@@ -244,15 +248,12 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
 
     useEffect(() => {
         if (!isOpen) return undefined;
-        const previousOverflow = document.body.style.overflow;
         const closeOnEscape = (event) => {
             if (event.key === "Escape") onClose();
         };
-        document.body.style.overflow = "hidden";
         document.addEventListener("keydown", closeOnEscape);
 
         return () => {
-            document.body.style.overflow = previousOverflow;
             document.removeEventListener("keydown", closeOnEscape);
         };
     }, [isOpen, onClose]);
@@ -275,16 +276,15 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
     const openOrder = (orderId) => {
         if (!orderId) return;
 
-        const url = `${window.location.origin}${window.location.pathname}#/orders/${orderId}`;
+        const url = `${window.location.origin}/orders/${orderId}`;
         window.open(url, "_blank", "noopener,noreferrer");
     };
 
     if (!isOpen || typeof document === "undefined") return null;
 
-    return createPortal(
-        <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:p-5">
-            <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Tutup rincian profit" />
-            <div role="dialog" aria-modal="true" aria-labelledby="profit-breakdown-title" className="relative z-10 flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+    return (
+        <ModalOverlay onBackdropClick={onClose}>
+            <div role="dialog" aria-modal="true" aria-labelledby="profit-breakdown-title" className="relative z-10 flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800">
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 dark:border-slate-700 sm:px-5">
                     <div className="flex min-w-0 items-start gap-3">
                         {showingPotentialAdjustments && (
@@ -306,7 +306,7 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
                                 : <ReceiptText size={19} aria-hidden="true" />}
                         </span>
                         <div className="min-w-0">
-                            <h2 id="profit-breakdown-title" className="text-base font-bold text-slate-900 dark:text-white">
+                            <h2 id="profit-breakdown-title" className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
                                 {showingPotentialAdjustments ? "Daftar Cancel / Return" : "Rincian Profit"}
                             </h2>
                             <p className="truncate text-xs text-slate-500 dark:text-slate-400">{point?.label}</p>
@@ -336,18 +336,11 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
 
                     {!loading && !error && data && !showingPotentialAdjustments && (
                         <>
-                            <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/40 lg:grid-cols-4">
-                                {[
-                                    ["HPP", data.totals.hpp_amount, "text-slate-800 dark:text-white"],
-                                    ["Escrow", data.totals.escrow_amount, "text-[#304674] dark:text-blue-300"],
-                                    ["Iklan", -Number(data.totals.ad_spend_amount || 0), "text-orange-600 dark:text-orange-400"],
-                                    ["Profit Bersih", data.totals.profit_amount, Number(data.totals.profit_amount || 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"],
-                                ].map(([label, value, tone], index) => (
-                                    <div key={label} className={`min-w-0 px-4 py-3.5 ${index % 2 ? "border-l" : ""} ${index > 1 ? "border-t lg:border-t-0" : ""} border-slate-200 dark:border-slate-700 lg:border-l lg:first:border-l-0`}>
-                                        <p className="text-[10px] font-bold uppercase text-slate-400">{label}</p>
-                                        <p className={`mt-1 truncate text-sm font-bold ${tone}`}>{formatSignedRp(value)}</p>
-                                    </div>
-                                ))}
+                            <div className="grid gap-2.5 border-b border-slate-200/80 p-3 dark:border-slate-700 min-[360px]:grid-cols-2 sm:p-4 lg:grid-cols-4">
+                                <DashboardMetricCard label="HPP" value={formatSignedRp(data.totals.hpp_amount)} icon={Package} tone="slate" compact />
+                                <DashboardMetricCard label="Escrow" value={formatSignedRp(data.totals.escrow_amount)} icon={Wallet} tone="blue" compact />
+                                <DashboardMetricCard label="Iklan" value={formatSignedRp(-Number(data.totals.ad_spend_amount || 0))} icon={Megaphone} tone="sand" compact />
+                                <DashboardMetricCard label="Profit Bersih" value={formatSignedRp(data.totals.profit_amount)} icon={TrendingUp} tone="navy" compact />
                             </div>
 
                             {potentialAdjustments.length > 0 && (
@@ -372,14 +365,15 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
                                 </div>
                             )}
 
-                            <div className="flex gap-1 overflow-x-auto border-b border-slate-200 px-4 py-3 dark:border-slate-700 sm:px-5">
+                            <div className="flex flex-wrap gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700 sm:px-5">
                                 {filterOptions.map((option) => (
                                     <button
                                         key={option.id}
                                         type="button"
+                                        aria-pressed={activeFilter === option.id}
                                         onClick={() => setActiveFilter(option.id)}
                                         className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeFilter === option.id
-                                            ? "bg-[#304674] text-white dark:bg-blue-600"
+                                            ? "bg-[#304674] text-white dark:bg-[#334b79]"
                                             : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
                                         }`}
                                     >
@@ -438,7 +432,6 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
                     )}
                 </div>
             </div>
-        </div>,
-        document.body,
+        </ModalOverlay>
     );
 }

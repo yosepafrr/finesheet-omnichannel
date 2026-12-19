@@ -12,6 +12,12 @@ $permissions = [
     'products.supplier.manage' => ['group' => 'Produk', 'label' => 'Atur supplier produk'],
     'products.sync' => ['group' => 'Produk', 'label' => 'Sinkronkan produk marketplace'],
     'products.boost.manage' => ['group' => 'Produk', 'label' => 'Kelola naikkan produk Shopee otomatis'],
+    'stock.dashboard.view' => ['group' => 'Stock Management', 'label' => 'Lihat Dashboard Stok'],
+    'stock.skus.view' => ['group' => 'Stock Management', 'label' => 'Lihat Daftar SKU dan Edit Stok'],
+    'stock.movements.view' => ['group' => 'Stock Management', 'label' => 'Lihat pergerakan stok'],
+    'stock.profiles.view' => ['group' => 'Stock Management', 'label' => 'Lihat profil stok'],
+    'stock.profiles.assign' => ['group' => 'Stock Management', 'label' => 'Klasifikasikan SKU ke profil stok'],
+    'stock.profiles.manage' => ['group' => 'Stock Management', 'label' => 'Buat atau ubah profil stok'],
     'orders.view' => ['group' => 'Pesanan', 'label' => 'Lihat pesanan'],
     'orders.manual.manage' => ['group' => 'Pesanan', 'label' => 'Kelola pesanan manual'],
     'orders.process' => ['group' => 'Pesanan', 'label' => 'Proses pesanan'],
@@ -42,12 +48,13 @@ return [
             'permissions' => [
                 'dashboard.view', 'stores.view', 'products.view', 'products.edit',
                 'products.stock.manage', 'products.sync',
+                'stock.dashboard.view', 'stock.skus.view', 'stock.movements.view', 'stock.profiles.view', 'stock.profiles.assign', 'stock.profiles.manage',
             ],
         ],
         'read_only' => [
             'label' => 'Read Only',
             'layout' => 'read_only',
-            'permissions' => ['dashboard.view', 'stores.view', 'products.view', 'orders.view'],
+            'permissions' => ['dashboard.view', 'stores.view', 'products.view', 'orders.view', 'stock.dashboard.view', 'stock.skus.view', 'stock.movements.view', 'stock.profiles.view'],
         ],
         'finance_operations' => [
             'label' => 'Admin Finance',

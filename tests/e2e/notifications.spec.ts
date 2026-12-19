@@ -6,7 +6,7 @@ test.describe('Notifications & Error Handling', () => {
     // 1. User B logs in and stays on a page where Echo listens
     const contextB = await browser.newContext({ storageState: 'playwright/.auth/userB.json' });
     const pageB = await contextB.newPage();
-    await pageB.goto('/#/orders');
+    await pageB.goto('/orders');
     
     // We will hook into window.toast or DOM to see if a toast appears
     let bReceivedToast = false;
@@ -39,10 +39,10 @@ test.describe('Notifications & Error Handling', () => {
     const page = await context.newPage();
     
     // Try to visit orders directly
-    await page.goto('/#/orders');
+    await page.goto('/orders');
     
     // Should be redirected to login because the API call fails with 401
-    await page.waitForURL(/#\/login/);
+    await page.waitForURL(/\/login/);
     await expect(page.locator('text=Masuk').first()).toBeVisible();
     
     await context.close();

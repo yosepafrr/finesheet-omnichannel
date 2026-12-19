@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import AppLayout from "../../views/components/layouts/AppLayout";
+import { useAccess } from "../contexts/AccessContext";
 
 const DEFAULTS = {
     fulfillment_handover_method: "pickup",
@@ -200,10 +201,14 @@ function StoreLogo({ platform }) {
 }
 
 export default function FulfillmentSettings() {
+    const access = useAccess();
+    const canManage = access.can("fulfillment.settings.manage");
+    const activeProfileId = access.active_profile?.id;
     const [stores, setStores] = useState([]);
     const [original, setOriginal] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [hasLoaded, setHasLoaded] = useState(false);
     const [saving, setSaving] = useState({});
     const [notice, setNotice] = useState(null);
     const [bulkOpen, setBulkOpen] = useState(false);
@@ -211,18 +216,34 @@ export default function FulfillmentSettings() {
     const [bulkSaving, setBulkSaving] = useState(false);
 
     useEffect(() => {
-        let active = true;
-        axios.get("/api/fulfillment-settings")
+        if (!canManage) return;
+
+        const controller = new AbortController();
+        setLoading(true);
+        setHasLoaded(false);
+        setNotice(null);
+        setSelectedIds([]);
+        setBulkOpen(false);
+
+        axios.get("/api/fulfillment-settings", { signal: controller.signal })
             .then(({ data }) => {
-                if (!active) return;
+                if (controller.signal.aborted) return;
                 const normalized = (data.stores || []).map(normalizeStore);
                 setStores(normalized);
                 setOriginal(Object.fromEntries(normalized.map((store) => [store.id, settingsOf(store)])));
+                setHasLoaded(true);
             })
-            .catch((error) => setNotice({ type: "error", message: errorMessage(error, "Pengaturan fulfillment gagal dimuat.") }))
-            .finally(() => active && setLoading(false));
-        return () => { active = false; };
-    }, []);
+            .catch((error) => {
+                if (!controller.signal.aborted) setNotice({ type: "error", message: errorMessage(error, "Pengaturan fulfillment gagal dimuat.") });
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [canManage, activeProfileId]);
+
+    const isLoading = loading || access.loading;
+    const showStores = canManage && !isLoading && hasLoaded;
 
     const dirtyIds = useMemo(() => stores.filter((store) => JSON.stringify(settingsOf(store)) !== JSON.stringify(original[store.id])).map((store) => store.id), [stores, original]);
     const allSelected = stores.length > 0 && selectedIds.length === stores.length;
@@ -276,17 +297,17 @@ export default function FulfillmentSettings() {
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div><div className="flex items-center gap-2 text-sm font-semibold text-[#304674] dark:text-blue-300"><span className="material-symbols-rounded text-[19px]">package_2</span>Operasional pesanan</div><h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white sm:text-3xl">Fulfillment Settings</h1><p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">Atur serah terima, template resi, dan dokumen pencetakan untuk setiap toko.</p></div>
                     <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={!selectedIds.length} onClick={openBulk} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#304674]/30 bg-white px-4 py-2.5 text-sm font-bold text-[#304674] transition hover:bg-[#304674]/5 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-blue-300"><span className="material-symbols-rounded text-[19px]">edit_note</span>Edit massal{selectedIds.length ? ` (${selectedIds.length})` : ""}</button>
-                        <button type="button" disabled={!dirtyIds.length || Object.values(saving).some(Boolean)} onClick={saveAll} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#263961] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-700"><span className="material-symbols-rounded text-[19px]">save</span>Simpan perubahan{dirtyIds.length ? ` (${dirtyIds.length})` : ""}</button>
+                        <button type="button" disabled={!showStores || !selectedIds.length} onClick={openBulk} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#304674]/30 bg-white px-4 py-2.5 text-sm font-bold text-[#304674] transition hover:bg-[#304674]/5 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-blue-300"><span className="material-symbols-rounded text-[19px]">edit_note</span>Edit massal{selectedIds.length ? ` (${selectedIds.length})` : ""}</button>
+                        <button type="button" disabled={!showStores || !dirtyIds.length || Object.values(saving).some(Boolean)} onClick={saveAll} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#263961] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-700"><span className="material-symbols-rounded text-[19px]">save</span>Simpan perubahan{dirtyIds.length ? ` (${dirtyIds.length})` : ""}</button>
                     </div>
                 </div>
 
-                <AnimatePresence>{notice && <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`mb-5 flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200" : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"}`}><span className="font-medium">{notice.message}</span><button type="button" onClick={() => setNotice(null)}><span className="material-symbols-rounded text-[18px]">close</span></button></motion.div>}</AnimatePresence>
+                <AnimatePresence>{!isLoading && notice && <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`mb-5 flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${notice.type === "error" ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200" : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"}`}><span className="font-medium">{notice.message}</span><button type="button" onClick={() => setNotice(null)}><span className="material-symbols-rounded text-[18px]">close</span></button></motion.div>}</AnimatePresence>
 
-                {!loading && stores.length > 0 && <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800"><label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-slate-700 dark:text-slate-200"><input type="checkbox" checked={allSelected} onChange={() => setSelectedIds(allSelected ? [] : stores.map((store) => store.id))} className="h-4 w-4 rounded border-slate-300 text-[#304674] focus:ring-[#304674]" />Pilih semua toko</label><span className="text-xs font-medium text-slate-500">{selectedIds.length} dari {stores.length} dipilih</span></div>}
+                {showStores && stores.length > 0 && <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800"><label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-slate-700 dark:text-slate-200"><input type="checkbox" checked={allSelected} onChange={() => setSelectedIds(allSelected ? [] : stores.map((store) => store.id))} className="h-4 w-4 rounded border-slate-300 text-[#304674] focus:ring-[#304674]" />Pilih semua toko</label><span className="text-xs font-medium text-slate-500">{selectedIds.length} dari {stores.length} dipilih</span></div>}
 
-                {loading ? <div className="space-y-3">{[0, 1].map((item) => <div key={item} className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" />)}</div>
-                    : stores.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-800"><span className="material-symbols-rounded text-4xl text-slate-300">store_off</span><h2 className="mt-3 font-bold text-slate-800 dark:text-white">Belum ada toko terhubung</h2></div>
+                {isLoading ? <div className="space-y-3">{[0, 1].map((item) => <div key={item} className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" />)}</div>
+                    : !showStores ? null : stores.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-800"><span className="material-symbols-rounded text-4xl text-slate-300">store_off</span><h2 className="mt-3 font-bold text-slate-800 dark:text-white">Belum ada toko terhubung</h2></div>
                         : <div className="space-y-4">{stores.map((store, index) => {
                             const dirty = dirtyIds.includes(store.id); const selected = selectedIds.includes(store.id);
                             return <motion.section key={store.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: index * 0.03 }} className={`overflow-hidden rounded-lg border bg-white shadow-sm dark:bg-slate-800 ${selected ? "border-[#304674]/60 ring-2 ring-[#304674]/10 dark:border-blue-400/60" : "border-slate-200 dark:border-slate-700"}`}>
@@ -301,7 +322,7 @@ export default function FulfillmentSettings() {
                 <div className="mt-5 flex items-start gap-3 rounded-lg border border-blue-100 bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-blue-200"><span className="material-symbols-rounded mt-0.5 text-[18px]">info</span><p>TikTok Shop menyediakan label dan daftar pengemasan melalui dokumen paket. Dokumen Shopee mengikuti format resmi yang tersedia untuk setiap pesanan.</p></div>
             </div>
 
-            <AnimatePresence>{bulkOpen && <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && !bulkSaving && setBulkOpen(false)}>
+            <AnimatePresence>{showStores && bulkOpen && <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && !bulkSaving && setBulkOpen(false)}>
                 <motion.div initial={{ opacity: 0, scale: 0.98, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} className="max-h-[92vh] w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-800">
                     <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700"><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Edit massal fulfillment</h2><p className="mt-1 text-xs text-slate-500">Pengaturan ini akan diterapkan ke {selectedIds.length} toko terpilih.</p></div><button type="button" disabled={bulkSaving} onClick={() => setBulkOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"><span className="material-symbols-rounded">close</span></button></div>
                     <div className="max-h-[calc(92vh-140px)] overflow-y-auto p-5"><SettingsForm value={bulkDraft} onChange={(key, value) => setBulkDraft((current) => ({ ...current, [key]: value }))} disabled={bulkSaving} compact platform={selectedPlatform} /></div>

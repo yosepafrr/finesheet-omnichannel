@@ -377,6 +377,9 @@ class StockSyncListener
 
                     foreach ($masterVariant->bundleComponents as $component) {
                         $componentVariant = $component->componentVariant;
+                        if ($componentVariant?->isDropship()) {
+                            continue;
+                        }
                         $componentGroup = $componentVariant?->syncGroup;
                         if (
                             ! $componentVariant

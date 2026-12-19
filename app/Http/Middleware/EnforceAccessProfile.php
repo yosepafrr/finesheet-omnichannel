@@ -70,6 +70,22 @@ class EnforceAccessProfile
             return 'stores.manage';
         }
 
+        if ($path === 'api/master-products/stock-dashboard') {
+            return $request->query('view') === 'movements' ? 'stock.movements.view' : 'stock.dashboard.view';
+        }
+        if (Str::is('api/master-products/stock-dashboard/orders/*', $path)) {
+            return 'stock.skus.view';
+        }
+        if ($path === 'api/master-products/stock-profiles/assign') {
+            return 'stock.profiles.assign';
+        }
+        if (Str::is('api/master-products/stock-profiles*', $path)) {
+            return $method === 'GET' ? 'stock.view' : 'stock.profiles.manage';
+        }
+        if (Str::is(['api/master-products/inventory*', 'api/master-products/*/variants/*/inventory*'], $path)) {
+            return $method === 'GET' ? 'stock.skus.view' : 'products.stock.manage';
+        }
+
         if (Str::is('api/products*', $path) || Str::is('api/variants*', $path) || Str::is('api/master-products*', $path) || Str::is('api/sku-sync*', $path)) {
             if ($method === 'GET') {
                 return 'products.view';
@@ -77,11 +93,6 @@ class EnforceAccessProfile
             if ($path === 'api/master-products/variants/bulk' && $method === 'PUT') {
                 return $request->input('field') === 'hpp'
                     ? 'products.hpp.edit'
-                    : 'products.stock.manage';
-            }
-            if (Str::is('api/master-products/*/variants/*/inventory*', $path)) {
-                return $request->isMethod('GET')
-                    ? 'products.view'
                     : 'products.stock.manage';
             }
             if (Str::is(['*hpp*'], $path)) {
@@ -99,6 +110,9 @@ class EnforceAccessProfile
 
         if ($path === 'api/sync/products') {
             return 'products.sync';
+        }
+        if (Str::is(['api/fulfillment-settings', 'api/fulfillment-settings/stores', 'api/fulfillment-settings/stores/*'], $path)) {
+            return 'fulfillment.settings.manage';
         }
         if (Str::is('api/manual-orders*', $path)) {
             return 'orders.manual.manage';

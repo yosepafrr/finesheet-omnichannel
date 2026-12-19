@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import {
     ArrowLeft,
-    BarChart3,
     ExternalLink,
     Mail,
     MapPin,
-    UserRound,
 } from "lucide-react";
+import FinesheetLogo from "../FinesheetLogo";
 import {
     PUBLIC_NAVIGATION,
     PUBLIC_SITE,
@@ -28,9 +27,10 @@ function setMetaContent(selector, attribute, value) {
 
 export function usePublicPageMetadata({ title, description, path }) {
     useEffect(() => {
-        document.title = `${title} | ${PUBLIC_SITE.name}`;
+        const pageTitle = title ? `${title} | ${PUBLIC_SITE.name}` : PUBLIC_SITE.name;
+        document.title = pageTitle;
         setMetaContent('meta[name="description"]', ["name", "description"], description);
-        setMetaContent('meta[property="og:title"]', ["property", "og:title"], `${title} | ${PUBLIC_SITE.name}`);
+        setMetaContent('meta[property="og:title"]', ["property", "og:title"], pageTitle);
         setMetaContent('meta[property="og:description"]', ["property", "og:description"], description);
         setMetaContent('meta[property="og:url"]', ["property", "og:url"], publicUrl(path));
 
@@ -48,13 +48,10 @@ function Brand() {
     return (
         <a
             href="/"
-            className="flex items-center gap-2 text-slate-950 transition hover:text-[#304674]"
+            className="inline-flex items-center"
             aria-label="Kembali ke halaman utama Finesheet"
         >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#304674] text-white">
-                <BarChart3 className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="text-lg font-extrabold">Finesheet</span>
+            <FinesheetLogo lightSurface />
         </a>
     );
 }
@@ -92,7 +89,7 @@ export function PublicSiteLayout({
                     </nav>
 
                     <a
-                        href="#/login"
+                        href="/login"
                         className="inline-flex h-10 items-center justify-center rounded-lg bg-[#304674] px-4 text-sm font-bold text-white transition hover:bg-[#263b66] active:translate-y-px"
                     >
                         Masuk
@@ -134,15 +131,8 @@ export function PublicSiteLayout({
                     </div>
 
                     <div>
-                        <h2 className="text-sm font-bold text-slate-950">Identitas pengelola</h2>
+                        <h2 className="text-sm font-bold text-slate-950">Kontak Finesheet</h2>
                         <dl className="mt-4 space-y-3 text-sm text-slate-600">
-                            <div className="flex gap-2">
-                                <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-[#304674]" aria-hidden="true" />
-                                <div>
-                                    <dt className="sr-only">Pengelola</dt>
-                                    <dd>{PUBLIC_SITE.operatorName}</dd>
-                                </div>
-                            </div>
                             <div className="flex gap-2">
                                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#304674]" aria-hidden="true" />
                                 <div>

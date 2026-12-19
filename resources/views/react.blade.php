@@ -6,16 +6,21 @@
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=fnsht-round" sizes="16x16 32x32 48x48">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/images/pwa-icon-192.png">
+    <meta name="theme-color" content="#304674">
 
     {{-- CSRF Token untuk axios --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Finesheet | Platform Operasional E-commerce</title>
+    <title>Finesheet</title>
     <meta name="description" content="Finesheet membantu seller mengelola toko, produk, pesanan, stok, HPP, escrow, supplier, iklan, dan profit dalam satu sistem.">
     <meta name="robots" content="index, follow">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Finesheet">
-    <meta property="og:title" content="Finesheet | Platform Operasional E-commerce">
+    <meta property="og:title" content="Finesheet">
     <meta property="og:description" content="Kelola operasi dan profit toko Shopee serta TikTok Shop dalam satu sistem.">
     <meta property="og:url" content="https://finesheet.id">
     <link rel="canonical" href="https://finesheet.id">
@@ -28,9 +33,9 @@
             "applicationCategory": "BusinessApplication",
             "operatingSystem": "Web",
             "description": "Platform operasional dan analisis e-commerce untuk seller di Indonesia.",
-            "author": {
-                "@@type": "Person",
-                "name": "Yosep Adriana Fauzi R",
+            "publisher": {
+                "@@type": "Organization",
+                "name": "Finesheet",
                 "email": "developer@finesheet.id",
                 "address": {
                     "@@type": "PostalAddress",
@@ -45,9 +50,9 @@
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded"
         rel="stylesheet"
     />
-    {{-- Injeksi User yang sedang Login untuk Echo & Multi-Tenant --}}
+    {{-- Account identifier for Echo and the access context. --}}
     <script>
-        window.authUser = @json(auth()->user());
+        window.authUser = @json(auth()->check() ? ['id' => auth()->id()] : null);
         window.flashMessages = @json([
             'success' => session('success'),
             'error' => session('error'),

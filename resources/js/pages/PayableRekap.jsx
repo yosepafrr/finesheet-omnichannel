@@ -38,7 +38,19 @@ import ManageSuppliersModal from "../../views/components/react/ManageSuppliersMo
 import OnboardingTour from "@/components/OnboardingTour";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { usePayableSyncStatus } from "@/hooks/usePayableSyncStatus";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import FinesheetSelect from "@/components/ui/FinesheetSelect";
+import { FINESHEET_LOGO } from "@/components/FinesheetLogo";
+
+const payablePanel = "min-w-0 rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800";
+const payableTitle = "text-sm font-bold text-[#304674] dark:text-[#c6d6ed]";
+const payableFocus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]";
+const payableSelect = "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-[#d5e0eb] bg-white px-3 text-left text-sm font-medium text-[#304674] transition-colors hover:bg-[#eff4f8] dark:border-[#434b5f] dark:bg-slate-900 dark:text-[#dbeaf8] dark:hover:bg-[#263649]";
+const payableAction = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#d5e0eb] bg-[#eff4f8] px-2.5 py-1.5 text-xs font-semibold text-[#304674] transition-colors hover:bg-[#e1eaf3] disabled:opacity-50 dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8] dark:hover:bg-[#2c3f54]";
+const payablePrimary = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#304674] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#25395f] disabled:opacity-50 dark:bg-[#334b79] dark:hover:bg-[#2c3f66]";
+const payableMetricGrid = "grid min-w-0 content-start gap-2.5 min-[360px]:grid-cols-2 sm:gap-4 lg:col-span-2";
+const payableHistoryGrid = "grid grid-cols-1 gap-3 sm:gap-4 2xl:grid-cols-2";
 
 const PAYABLE_TOUR_STEPS = [
     {
@@ -137,7 +149,7 @@ const STATUS_CONFIG_SHOPEE = {
     COMPLETED: { label: "Selesai" },
     CANCELLED: { label: "Batal" },
     IN_CANCEL: { label: "Pengajuan Batal" },
-    TO_RETURN: { label: "Pengembalian", isReturn: true },
+    TO_RETURN: { label: "Pengembalian" },
 };
 
 const STATUS_CONFIG_TIKTOK = {
@@ -170,28 +182,51 @@ function getOrderStatusLabel(status, platform) {
     return status;
 }
 
-function StatusBadge({ status, platform }) {
-    const label = getOrderStatusLabel(status, platform);
-    let isReturn = false;
-    const p = (platform || '').toLowerCase();
-    if (p.includes('shopee') && STATUS_CONFIG_SHOPEE[status]?.isReturn) {
-        isReturn = true;
-    } else if (status === 'TO_RETURN') {
-        isReturn = true;
-    }
+const payableBadgeColors = {
+    blue: "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]",
+    slate: "bg-[#f3f4f8] text-[#38465f] dark:bg-[#2b3243] dark:text-[#e0e5f0]",
+    sand: "bg-[#f8f4ec] text-[#604d37] dark:bg-[#39332b] dark:text-[#f2e6d3]",
+    rose: "bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300",
+    green: "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
+};
 
-    if (isReturn) {
-        return (
-            <span className="inline-block text-[10px] font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200/60 dark:border-red-500/20 px-2 py-0.5 rounded">
-                {label}
-            </span>
-        );
-    }
+const orderBadgeTones = {
+    SHIPPED: "blue", IN_TRANSIT: "blue", PROCESSED: "blue",
+    COMPLETED: "green", DELIVERED: "green",
+    CANCEL: "rose", CANCELLED: "rose", TO_RETURN: "rose",
+    IN_CANCEL: "sand", ON_HOLD: "sand", UNPAID: "sand",
+};
+
+function PayableBadge({ children, tone = "slate", title, nowrap = false }) {
+    return (
+        <span title={title} className={`inline-flex max-w-full min-w-0 items-center rounded-sm px-1.5 py-0.5 text-[11px] font-semibold leading-snug ${nowrap ? "whitespace-nowrap" : "whitespace-normal"} ${payableBadgeColors[tone]}`}>
+            <span className="min-w-0 break-words">{children}</span>
+        </span>
+    );
+}
+
+function SupplierLabel({ name }) {
+    return (
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-normal py-0.5 text-[11px] font-semibold leading-snug text-[#304674] dark:text-[#dbeaf8]">
+            <Building2 size={11} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 break-words">{name}</span>
+        </span>
+    );
+}
+
+function EventBadges({ platform, status, supplierName }) {
+    if (!platform && !status && !supplierName) return null;
+    const marketplace = (platform || "").toLowerCase();
+    const isShopee = marketplace.includes("shopee");
+    const isTiktok = marketplace.includes("tiktok") || marketplace === "tts";
+    const platformLabel = isShopee ? "Shopee" : isTiktok ? "TikTok Shop" : platform;
 
     return (
-        <span className="inline-block text-[10px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/50 px-2 py-0.5 rounded" title={status}>
-            {label}
-        </span>
+        <div className="mt-2 flex max-w-56 flex-wrap items-start gap-x-2 gap-y-1.5">
+            {platform && <span className={`py-0.5 text-[11px] font-semibold leading-snug ${isShopee ? "text-[#604d37] dark:text-[#f2e6d3]" : "text-[#38465f] dark:text-[#e0e5f0]"}`}>{platformLabel}</span>}
+            {status && <PayableBadge tone={orderBadgeTones[status]} title={status}>{getOrderStatusLabel(status, platform)}</PayableBadge>}
+            {supplierName && <SupplierLabel name={supplierName} />}
+        </div>
     );
 }
 
@@ -999,6 +1034,7 @@ export default function PayableRekap() {
             case 'RETURN_ORDER': return 'Pengembalian';
             case 'FAILED_DELIVERY': return 'Pengantaran Gagal';
             case 'BUYER_CANCEL': return 'Batal Pembeli';
+            case 'ORDER_CANCEL': return 'Pembatalan Pesanan';
             case 'SELLER_LATE_CANCEL': return 'Batal Terlambat Kirim';
             default: return type ? type.replace(/_/g, ' ') : '-';
         }
@@ -1226,6 +1262,7 @@ export default function PayableRekap() {
             case 'RETURN_ORDER': return 'Pengembalian';
             case 'FAILED_DELIVERY': return 'Pengantaran Gagal';
             case 'BUYER_CANCEL': return 'Batal Pembeli';
+            case 'ORDER_CANCEL': return 'Pembatalan Pesanan';
             case 'SELLER_LATE_CANCEL': return 'Batal Terlambat Kirim';
             default: return type ? type.replace(/_/g, ' ') : '-';
         }
@@ -1246,7 +1283,7 @@ export default function PayableRekap() {
             toast.error("Detail pesanan tidak ditemukan");
             return;
         }
-        const url = `${window.location.origin}${window.location.pathname}#/orders/${orderId}`;
+        const url = `${window.location.origin}/orders/${orderId}`;
         window.open(url, "_blank");
     };
 
@@ -1255,7 +1292,7 @@ export default function PayableRekap() {
     const CANCELLED_ORDER_STATUSES = ['CANCEL', 'CANCELLED', 'IN_CANCEL'];
     const postShipmentAdjustmentOrderIds = new Set(
         payableEvents
-            .filter(ev => ['RETURN_ORDER', 'FAILED_DELIVERY', 'SELLER_LATE_CANCEL'].includes(ev.source_type))
+            .filter(ev => ['RETURN_ORDER', 'FAILED_DELIVERY', 'SELLER_LATE_CANCEL', 'BUYER_CANCEL', 'ORDER_CANCEL'].includes(ev.source_type))
             .map(ev => ev.source_id)
             .filter(Boolean)
     );
@@ -1448,12 +1485,9 @@ export default function PayableRekap() {
         header.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:flex-start;">
                 <div>
-                    <div style="display:flex;align-items:center;gap:11px;margin-bottom:15px;">
-                        <div style="width:38px;height:38px;border:3px solid #423a91;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#423a91;font-size:18px;font-weight:900;">F</div>
-                        <div>
-                            <div style="font-size:20px;font-weight:900;color:#172033;line-height:1;">finesheet</div>
-                            <div style="font-size:9px;color:#737991;margin-top:4px;letter-spacing:1.1px;text-transform:uppercase;">Supplier transactions</div>
-                        </div>
+                    <div style="margin-bottom:15px;">
+                        <img src="${FINESHEET_LOGO}" alt="Finesheet" width="132" height="44" style="display:block;">
+                        <div style="font-size:9px;color:#737991;margin-top:4px;letter-spacing:1.1px;text-transform:uppercase;">Supplier transactions</div>
                     </div>
                     <p style="font-size:11px;line-height:1.6;color:#737991;margin:0;">Rekapitulasi HPP, koreksi, dan pembayaran supplier</p>
                 </div>
@@ -1827,409 +1861,416 @@ export default function PayableRekap() {
         }
     };
 
-    const isAnyModalOpen = isConfigModalOpen || isPaymentModalOpen || isDeleteModalOpen || isSettingsModalOpen || isManualPeriodOpen || isReassignModalOpen || isQuickReassignOpen || reassignConfirmOpen || isSupplierOnboardingOpen || isManageSupplierOpen || isPaymentStatusModalOpen || !!paymentToDelete;
-
     return (
-        <AppLayout isBlurred={isAnyModalOpen}>
-            <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-3 sm:p-4 lg:p-0 font-sans selection:bg-indigo-500/30">
+        <AppLayout>
+            <div className="mx-auto min-w-0 max-w-[1600px] text-slate-800 dark:text-slate-200">
 
                 {/* Header Section */}
-                <div className="grid grid-cols-1 xl:grid-cols-[auto_1fr_auto] gap-4 mb-4 sm:mb-5 xl:items-center">
+                <div className="mb-3 space-y-3 sm:mb-4 sm:space-y-4">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+                        <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">
                             Suppliers transactions
                         </h1>
-                        <p className="text-slate-500 dark:text-slate-400 mt-0.5 text-xs sm:text-sm">Rekapitulasi HPP & Hutang Supplier per Periode</p>
+                        <p className="text-slate-500 dark:text-slate-400 mt-0.5 text-xs sm:text-sm">Rekap HPP dan hutang supplier per periode</p>
                     </div>
 
-                    {/* Filter Controls (Left Anchored) */}
-                    <div id="tour-supplier-actions" className="flex items-center flex-wrap gap-2.5">
+                    <div className={`${payablePanel} flex flex-wrap items-center justify-between gap-3 p-3 sm:px-4`}>
+                        <div id="tour-supplier-actions" className="flex w-full min-w-0 flex-wrap items-center gap-2.5 xl:w-auto">
 
-                        {/* Supplier Filter / Single Badge / Unassigned Warning */}
-                        {suppliers.length === 1 && (
-                            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800/60 rounded-xl p-1 shadow-sm">
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold">
-                                    <Building2 className="w-3.5 h-3.5 text-indigo-500" />
-                                    <span className="truncate max-w-[150px]">{suppliers[0].name}</span>
+                            {/* Supplier Filter / Single Badge / Unassigned Warning */}
+                            {suppliers.length === 1 && (
+                                <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#d5e0eb] bg-white p-1 dark:border-[#344b63] dark:bg-[#263649]">
+                                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8] rounded-lg text-xs font-semibold">
+                                        <Building2 className="w-3.5 h-3.5 text-[#476796] dark:text-[#b9d3e8]" />
+                                        <span className="truncate max-w-[150px]">{suppliers[0].name}</span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsManageSupplierOpen(true)}
+                                        className="p-1.5 text-slate-400 hover:text-[#304674] dark:hover:text-indigo-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                        title="Kelola Supplier & Produk"
+                                    >
+                                        <Settings className="w-3.5 h-3.5" />
+                                    </button>
                                 </div>
+                            )}
+
+                            {suppliers.length > 1 && (
+                                <div className="relative w-full sm:w-56" ref={supplierDropdownRef}>
+                                    <button
+                                        type="button"
+                                        aria-expanded={isSupplierDropdownOpen}
+                                        aria-label="Filter supplier"
+                                        onClick={() => setIsSupplierDropdownOpen(!isSupplierDropdownOpen)}
+                                        className={`${payableSelect} ${payableFocus}`}
+                                    >
+                                        <div className="flex items-center gap-2 truncate pr-1">
+                                            <Building2 className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8] flex-shrink-0" />
+                                            <span className="truncate font-medium text-xs sm:text-sm">
+                                                {selectedSupplierIds.length === 0
+                                                    ? "Semua Supplier"
+                                                    : selectedSupplierIds.length === 1
+                                                        ? suppliers.find(s => s.id === selectedSupplierIds[0])?.name || "1 Supplier Dipilih"
+                                                        : `${selectedSupplierIds.length} Supplier Dipilih`
+                                                }
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                                            {selectedSupplierIds.length > 0 && (
+                                                <span className="w-5 h-5 rounded-full bg-[#e1eaf3] text-[#304674] dark:bg-[#2c3f54] dark:text-[#dbeaf8] text-[10px] font-bold flex items-center justify-center">
+                                                    {selectedSupplierIds.length}
+                                                </span>
+                                            )}
+                                            <ChevronDown
+                                                className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isSupplierDropdownOpen ? "rotate-180" : ""}`}
+                                            />
+                                        </div>
+                                    </button>
+
+                                    <AnimatePresence>
+                                        {isSupplierDropdownOpen && (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                transition={{ duration: 0.2, ease: "easeOut" }}
+                                                className="absolute left-0 mt-2 w-full max-w-[calc(100vw-4rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
+                                            >
+                                                <div className="p-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300 px-2">Filter Supplier</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setIsSupplierDropdownOpen(false);
+                                                            setIsManageSupplierOpen(true);
+                                                        }}
+                                                        className="text-[11px] font-semibold text-[#304674] dark:text-[#dbeaf8] hover:underline px-2 py-1 flex items-center gap-1"
+                                                    >
+                                                        <Settings className="w-3 h-3" />
+                                                        Kelola
+                                                    </button>
+                                                </div>
+                                                <div className="max-h-64 overflow-y-auto p-2 space-y-1">
+                                                    {/* Option: Semua Supplier */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleSelectAllSuppliers}
+                                                        className={`w-full flex items-center justify-between text-left px-3 py-2 text-xs font-medium rounded-xl transition-colors ${
+                                                            selectedSupplierIds.length === 0
+                                                               ? "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8] font-bold"
+                                                               : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center gap-2">
+                                                            <div className={`w-4 h-4 rounded border flex items-center justify-center ${
+                                                                selectedSupplierIds.length === 0
+                                                                    ? "bg-[#304674] border-[#304674] text-white dark:bg-[#334b79] dark:border-[#526689]"
+                                                                    : "border-slate-300 dark:border-slate-600"
+                                                            }`}>
+                                                                {selectedSupplierIds.length === 0 && <Check className="w-3 h-3 stroke-[3]" />}
+                                                            </div>
+                                                            <span>Semua Supplier</span>
+                                                        </div>
+                                                        <span className="text-[10px] text-slate-400 font-semibold">{suppliers.length} supplier</span>
+                                                    </button>
+
+                                                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
+
+                                                    {/* Each Supplier */}
+                                                    {suppliers.map(sup => {
+                                                        const isSelected = selectedSupplierIds.includes(sup.id);
+                                                        return (
+                                                            <button
+                                                                key={sup.id}
+                                                                type="button"
+                                                                onClick={() => handleToggleSupplier(sup.id)}
+                                                                className={`w-full flex items-center justify-between text-left px-3 py-2 text-xs font-medium rounded-xl transition-colors ${
+                                                                    isSelected
+                                                                        ? "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8] font-semibold"
+                                                                        : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                                                }`}
+                                                            >
+                                                                <div className="flex items-center gap-2 truncate pr-2">
+                                                                    <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                                                                        isSelected
+                                                                            ? "bg-[#304674] border-[#304674] text-white dark:bg-[#334b79] dark:border-[#526689]"
+                                                                            : "border-slate-300 dark:border-slate-600"
+                                                                    }`}>
+                                                                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                                                                    </div>
+                                                                    <span className="truncate">{sup.name}</span>
+                                                                </div>
+                                                                {sup.products_count !== undefined && (
+                                                                    <span className="text-[10px] text-slate-400 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 flex-shrink-0">
+                                                                        {sup.products_count} SKU
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            )}
+
+                            {suppliers.length === 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsSupplierOnboardingOpen(true)}
+                                    className={`${payablePrimary} ${payableFocus}`}
+                                >
+                                    <Building2 className="w-3.5 h-3.5" />
+                                    <span>Setup Supplier</span>
+                                </button>
+                            )}
+
+                            {/* Unassigned Products Warning Badge */}
+                            {unassignedProductsCount > 0 && suppliers.length > 1 && (
                                 <button
                                     type="button"
                                     onClick={() => setIsManageSupplierOpen(true)}
-                                    className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                                    title="Kelola Supplier & Produk"
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 rounded-xl text-xs font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shadow-sm cursor-pointer"
+                                    title="Ada SKU baru yang belum dihubungkan ke supplier. Klik untuk memetakan."
                                 >
-                                    <Settings className="w-3.5 h-3.5" />
+                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                                    <span className="truncate max-w-[160px] sm:max-w-none">{unassignedProductsCount} Produk Belum Dipetakan</span>
                                 </button>
-                            </div>
-                        )}
+                            )}
 
-                        {suppliers.length > 1 && (
-                            <div className="relative w-full sm:w-[260px]" ref={supplierDropdownRef}>
+
+                            {/* Custom Period Dropdown (Identical to Store Dropdown in OrderList) */}
+                            {isSingleSupplier && (
+                            <div className="relative w-full sm:w-64" ref={periodDropdownRef}>
                                 <button
                                     type="button"
-                                    onClick={() => setIsSupplierDropdownOpen(!isSupplierDropdownOpen)}
-                                    className="flex items-center justify-between w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 py-2.5 pl-3.5 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#304674] dark:focus:ring-blue-500 shadow-sm text-sm transition-all hover:border-gray-300 dark:hover:border-slate-600 cursor-pointer"
+                                    aria-expanded={isPeriodDropdownOpen}
+                                    aria-label="Pilih periode supplier"
+                                    onClick={() => setIsPeriodDropdownOpen(!isPeriodDropdownOpen)}
+                                    className={`${payableSelect} ${payableFocus}`}
                                 >
-                                    <div className="flex items-center gap-2 truncate pr-1">
-                                        <Building2 className="w-4 h-4 text-indigo-500 flex-shrink-0" />
-                                        <span className="truncate font-medium text-xs sm:text-sm">
-                                            {selectedSupplierIds.length === 0
-                                                ? "Semua Supplier"
-                                                : selectedSupplierIds.length === 1
-                                                    ? suppliers.find(s => s.id === selectedSupplierIds[0])?.name || "1 Supplier Dipilih"
-                                                    : `${selectedSupplierIds.length} Supplier Dipilih`
-                                            }
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                                        {selectedSupplierIds.length > 0 && (
-                                            <span className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold flex items-center justify-center">
-                                                {selectedSupplierIds.length}
-                                            </span>
-                                        )}
-                                        <ChevronDown
-                                            className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isSupplierDropdownOpen ? "rotate-180" : ""}`}
-                                        />
-                                    </div>
+                                    <span className="truncate pr-2 font-medium">
+                                        {periods.find(p => p.id == selectedPeriodId)?.name || (periods.length === 0 ? "Belum ada periode" : "Pilih Periode")}
+                                    </span>
+                                    <ChevronDown
+                                        className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isPeriodDropdownOpen ? "rotate-180" : ""
+                                            }`}
+                                    />
                                 </button>
 
                                 <AnimatePresence>
-                                    {isSupplierDropdownOpen && (
+                                    {isPeriodDropdownOpen && (
                                         <motion.div
                                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                             transition={{ duration: 0.2, ease: "easeOut" }}
-                                            className="absolute left-0 mt-2 w-full min-w-[280px] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
+                                            className="absolute right-0 md:left-0 mt-2 w-full max-w-[calc(100vw-4rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
                                         >
-                                            <div className="p-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 px-2">Filter Supplier</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setIsSupplierDropdownOpen(false);
-                                                        setIsManageSupplierOpen(true);
-                                                    }}
-                                                    className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline px-2 py-1 flex items-center gap-1"
-                                                >
-                                                    <Settings className="w-3 h-3" />
-                                                    Kelola
-                                                </button>
-                                            </div>
-                                            <div className="max-h-64 overflow-y-auto p-2 space-y-1">
-                                                {/* Option: Semua Supplier */}
-                                                <button
-                                                    type="button"
-                                                    onClick={handleSelectAllSuppliers}
-                                                    className={`w-full flex items-center justify-between text-left px-3 py-2 text-xs font-medium rounded-xl transition-colors ${
-                                                        selectedSupplierIds.length === 0
-                                                           ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-bold"
-                                                           : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center gap-2">
-                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                                            selectedSupplierIds.length === 0
-                                                                ? "bg-indigo-500 border-indigo-500 text-white"
-                                                                : "border-slate-300 dark:border-slate-600"
-                                                        }`}>
-                                                            {selectedSupplierIds.length === 0 && <Check className="w-3 h-3 stroke-[3]" />}
-                                                        </div>
-                                                        <span>Semua Supplier</span>
-                                                    </div>
-                                                    <span className="text-[10px] text-slate-400 font-semibold">{suppliers.length} supplier</span>
-                                                </button>
-
-                                                <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
-
-                                                {/* Each Supplier */}
-                                                {suppliers.map(sup => {
-                                                    const isSelected = selectedSupplierIds.includes(sup.id);
-                                                    return (
-                                                        <button
-                                                            key={sup.id}
-                                                            type="button"
-                                                            onClick={() => handleToggleSupplier(sup.id)}
-                                                            className={`w-full flex items-center justify-between text-left px-3 py-2 text-xs font-medium rounded-xl transition-colors ${
-                                                                isSelected
-                                                                    ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold"
-                                                                    : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                            <div className="max-h-64 overflow-y-auto p-2">
+                                                {periods.length === 0 && (
+                                                    <div className="p-3 text-center text-xs text-slate-400">Belum ada periode</div>
+                                                )}
+                                                {periods.map((period) => (
+                                                    <button
+                                                        key={period.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedPeriodId(period.id);
+                                                            setIsPeriodDropdownOpen(false);
+                                                        }}
+                                                        className={`w-full flex items-center justify-between text-left px-3 py-2.5 mt-1 text-sm font-medium rounded-xl transition-colors ${selectedPeriodId == period.id
+                                                            ? "bg-[#304674] text-white dark:bg-[#334b79]"
+                                                            : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                                                             }`}
-                                                        >
-                                                            <div className="flex items-center gap-2 truncate pr-2">
-                                                                <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
-                                                                    isSelected
-                                                                        ? "bg-indigo-500 border-indigo-500 text-white"
-                                                                        : "border-slate-300 dark:border-slate-600"
-                                                                }`}>
-                                                                    {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                                                                </div>
-                                                                <span className="truncate">{sup.name}</span>
-                                                            </div>
-                                                            {sup.products_count !== undefined && (
-                                                                <span className="text-[10px] text-slate-400 font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 flex-shrink-0">
-                                                                    {sup.products_count} SKU
-                                                                </span>
-                                                            )}
-                                                        </button>
-                                                    );
-                                                })}
+                                                    >
+                                                        <span className="truncate">{period.name}</span>
+                                                        {period.event_count !== undefined && (
+                                                            <span
+                                                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${selectedPeriodId == period.id
+                                                                    ? "bg-white/20 text-white"
+                                                                    : "bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400"
+                                                                    }`}
+                                                            >
+                                                                {period.event_count} orders
+                                                            </span>
+                                                        )}
+                                                    </button>
+                                                ))}
                                             </div>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
                             </div>
-                        )}
+                            )}
 
-                        {suppliers.length === 0 && (
-                            <button
-                                type="button"
-                                onClick={() => setIsSupplierOnboardingOpen(true)}
-                                className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm cursor-pointer"
-                            >
-                                <Building2 className="w-3.5 h-3.5" />
-                                <span>Setup Supplier</span>
-                            </button>
-                        )}
+                            {/* Minimalist PAID Badge */}
+                            {isSingleSupplier && periodDetails && !periodDetails.period.is_virtual && periodDetails.period.payment_status === 'PAID' && (
+                                <div
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-[11px] font-bold tracking-widest uppercase cursor-default select-none shadow-sm"
+                                    title="Periode ini telah dilunasi"
+                                >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Paid</span>
+                                </div>
+                            )}
 
-                        {/* Unassigned Products Warning Badge */}
-                        {unassignedProductsCount > 0 && suppliers.length > 1 && (
-                            <button
-                                type="button"
-                                onClick={() => setIsManageSupplierOpen(true)}
-                                className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 rounded-xl text-xs font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shadow-sm cursor-pointer"
-                                title="Ada SKU baru yang belum dihubungkan ke supplier. Klik untuk memetakan."
-                            >
-                                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-                                <span className="truncate max-w-[160px] sm:max-w-none">{unassignedProductsCount} Produk Belum Dipetakan</span>
-                            </button>
-                        )}
-
-
-                        {/* Custom Period Dropdown (Identical to Store Dropdown in OrderList) */}
-                        {isSingleSupplier && (
-                        <div className="relative w-full sm:w-[350px]" ref={periodDropdownRef}>
-                            <button
-                                type="button"
-                                onClick={() => setIsPeriodDropdownOpen(!isPeriodDropdownOpen)}
-                                className="flex items-center justify-between w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 py-2.5 pl-4 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#304674] dark:focus:ring-blue-500 shadow-sm text-sm transition-all hover:border-gray-300 dark:hover:border-slate-600 cursor-pointer"
-                            >
-                                <span className="truncate pr-2 font-medium">
-                                    {periods.find(p => p.id == selectedPeriodId)?.name || (periods.length === 0 ? "Belum ada periode" : "Pilih Periode")}
-                                </span>
-                                <ChevronDown
-                                    className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isPeriodDropdownOpen ? "rotate-180" : ""
-                                        }`}
-                                />
-                            </button>
-
-                            <AnimatePresence>
-                                {isPeriodDropdownOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        transition={{ duration: 0.2, ease: "easeOut" }}
-                                        className="absolute right-0 md:left-0 mt-2 w-full min-w-[260px] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
-                                    >
-                                        <div className="max-h-64 overflow-y-auto p-2">
-                                            {periods.length === 0 && (
-                                                <div className="p-3 text-center text-xs text-slate-400">Belum ada periode</div>
-                                            )}
-                                            {periods.map((period) => (
-                                                <button
-                                                    key={period.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setSelectedPeriodId(period.id);
-                                                        setIsPeriodDropdownOpen(false);
-                                                    }}
-                                                    className={`w-full flex items-center justify-between text-left px-3 py-2.5 mt-1 text-sm font-medium rounded-xl transition-colors ${selectedPeriodId == period.id
-                                                        ? "bg-[#304674] text-white dark:bg-blue-600"
-                                                        : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                                        }`}
-                                                >
-                                                    <span className="truncate">{period.name}</span>
-                                                    {period.event_count !== undefined && (
-                                                        <span
-                                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${selectedPeriodId == period.id
-                                                                ? "bg-white/20 text-white"
-                                                                : "bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400"
-                                                                }`}
-                                                        >
-                                                            {period.event_count} orders
-                                                        </span>
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
                         </div>
-                        )}
 
-                        {/* Minimalist PAID Badge */}
-                        {isSingleSupplier && periodDetails && !periodDetails.period.is_virtual && periodDetails.period.payment_status === 'PAID' && (
-                            <div
-                                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-[11px] font-bold tracking-widest uppercase cursor-default select-none shadow-sm"
-                                title="Periode ini telah dilunasi"
-                            >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>Paid</span>
-                            </div>
-                        )}
+                        {/* Action Controls (Right Anchored) */}
+                        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                            {/* Download Rekapitulasi Dropdown (PDF, PNG, Excel) */}
+                            {selectedPeriodId && periodDetails && (
+                                <div id="tour-supplier-download" className="relative" ref={downloadDropdownRef}>
+                                    <button
+                                        type="button"
+                                        aria-expanded={isDownloadOpen}
+                                        aria-label="Download Rekapitulasi"
+                                        onClick={() => setIsDownloadOpen(!isDownloadOpen)}
+                                        disabled={isExporting}
+                                        className={`${payableAction} ${payableFocus}`}
+                                        title="Download Rekapitulasi"
+                                    >
+                                        <Download className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8]" />
+                                        <span className="hidden sm:inline">Download Rekap</span>
+                                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isDownloadOpen ? 'rotate-180' : ''}`} />
+                                    </button>
 
-                    </div>
+                                    <AnimatePresence>
+                                        {isDownloadOpen && (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                transition={{ duration: 0.2, ease: "easeOut" }}
+                                                className="absolute right-0 top-full mt-2 w-52 max-w-[calc(100vw-5rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-1.5 z-50 origin-top"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { exportToPdf(); setIsDownloadOpen(false); }}
+                                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
+                                                >
+                                                    <FileText className="w-4 h-4 text-rose-500" />
+                                                    <span>Dokumen PDF (.pdf)</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { exportToPng(); setIsDownloadOpen(false); }}
+                                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
+                                                >
+                                                    <Image className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8]" />
+                                                    <span>Gambar PNG (.png)</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { exportToExcel(); setIsDownloadOpen(false); }}
+                                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
+                                                >
+                                                    <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+                                                    <span>Spreadsheet Excel (.xlsx)</span>
+                                                </button>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            )}
 
-                    {/* Action Controls (Right Anchored) */}
-                    <div className="flex items-center flex-wrap gap-2.5 xl:justify-end">
-                        {/* Download Rekapitulasi Dropdown (PDF, PNG, Excel) */}
-                        {selectedPeriodId && periodDetails && (
-                            <div id="tour-supplier-download" className="relative" ref={downloadDropdownRef}>
+                            {/* More Actions Dropdown */}
+                            <div id="tour-supplier-more-actions" className="relative" ref={actionDropdownRef}>
                                 <button
                                     type="button"
-                                    onClick={() => setIsDownloadOpen(!isDownloadOpen)}
-                                    disabled={isExporting}
-                                    className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm text-xs font-semibold cursor-pointer"
-                                    title="Download Rekapitulasi"
+                                    aria-expanded={isActionDropdownOpen}
+                                    aria-label="Aksi Lainnya"
+                                    onClick={() => setIsActionDropdownOpen(!isActionDropdownOpen)}
+                                    className={`${payableAction} ${payableFocus}`}
+                                    title="Aksi Lainnya"
                                 >
-                                    <Download className="w-4 h-4 text-indigo-500" />
-                                    <span className="hidden sm:inline">Download Rekap</span>
-                                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isDownloadOpen ? 'rotate-180' : ''}`} />
+                                    <Settings className="w-5 h-5 text-slate-600 dark:text-slate-300" />
                                 </button>
 
                                 <AnimatePresence>
-                                    {isDownloadOpen && (
+                                    {isActionDropdownOpen && (
                                         <motion.div
                                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                             transition={{ duration: 0.2, ease: "easeOut" }}
-                                            className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-52 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-1.5 z-50 origin-top"
+                                            className="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-1.5 z-50 origin-top"
                                         >
-                                            <button
-                                                type="button"
-                                                onClick={() => { exportToPdf(); setIsDownloadOpen(false); }}
-                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
-                                            >
-                                                <FileText className="w-4 h-4 text-rose-500" />
-                                                <span>Dokumen PDF (.pdf)</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => { exportToPng(); setIsDownloadOpen(false); }}
-                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
-                                            >
-                                                <Image className="w-4 h-4 text-cyan-500" />
-                                                <span>Gambar PNG (.png)</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => { exportToExcel(); setIsDownloadOpen(false); }}
-                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
-                                            >
-                                                <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
-                                                <span>Spreadsheet Excel (.xlsx)</span>
-                                            </button>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
-                        )}
+                                            <div className="px-3 py-2 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">
+                                                Kelola Periode
+                                            </div>
 
-                        {/* More Actions Dropdown */}
-                        <div id="tour-supplier-more-actions" className="relative" ref={actionDropdownRef}>
-                            <button
-                                type="button"
-                                onClick={() => setIsActionDropdownOpen(!isActionDropdownOpen)}
-                                className="p-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm cursor-pointer"
-                                title="Aksi Lainnya"
-                            >
-                                <Settings className="w-5 h-5 text-slate-600 dark:text-slate-300" />
-                            </button>
-
-                            <AnimatePresence>
-                                {isActionDropdownOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        transition={{ duration: 0.2, ease: "easeOut" }}
-                                        className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-56 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-1.5 z-50 origin-top"
-                                    >
-                                        <div className="px-3 py-2 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">
-                                            Kelola Periode
-                                        </div>
-
-                                        {isSingleSupplier && (
-                                            <button
-                                                type="button"
-                                                onClick={() => { setIsManualPeriodOpen(true); setIsActionDropdownOpen(false); }}
-                                                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
-                                            >
-                                                <Plus className="w-4 h-4 text-indigo-500" />
-                                                <span>Buat Periode Manual</span>
-                                            </button>
-                                        )}
-
-                                        {isSingleSupplier && periodDetails && !periodDetails.period.is_virtual && (
-                                            periodDetails.period.payment_status === 'PAID' ? (
+                                            {isSingleSupplier && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => { setTargetPaymentStatus('UNPAID'); setIsPaymentStatusModalOpen(true); setIsActionDropdownOpen(false); }}
-                                                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition-colors text-left cursor-pointer"
-                                                >
-                                                    <CheckCircle2 className="w-4 h-4" />
-                                                    <span>Lunas (Batalkan)</span>
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setTargetPaymentStatus('PAID'); setIsPaymentStatusModalOpen(true); setIsActionDropdownOpen(false); }}
+                                                    onClick={() => { setIsManualPeriodOpen(true); setIsActionDropdownOpen(false); }}
                                                     className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
                                                 >
-                                                    <Check className="w-4 h-4 text-emerald-500" />
-                                                    <span>Tandai Lunas</span>
+                                                    <Plus className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8]" />
+                                                    <span>Buat Periode Manual</span>
                                                 </button>
-                                            )
-                                        )}
+                                            )}
 
-                                        <button
-                                            type="button"
-                                            onClick={() => { setIsReassignModalOpen(true); setReassignSearch(''); setReassignResults([]); setSelectedEventIds([]); resetReassignDestination(); setIsActionDropdownOpen(false); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
-                                        >
-                                            <ArrowLeftRight className="w-4 h-4 text-amber-500" />
-                                            <span>Pindah Event</span>
-                                        </button>
+                                            {isSingleSupplier && periodDetails && !periodDetails.period.is_virtual && (
+                                                periodDetails.period.payment_status === 'PAID' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setTargetPaymentStatus('UNPAID'); setIsPaymentStatusModalOpen(true); setIsActionDropdownOpen(false); }}
+                                                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition-colors text-left cursor-pointer"
+                                                    >
+                                                        <CheckCircle2 className="w-4 h-4" />
+                                                        <span>Lunas (Batalkan)</span>
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setTargetPaymentStatus('PAID'); setIsPaymentStatusModalOpen(true); setIsActionDropdownOpen(false); }}
+                                                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
+                                                    >
+                                                        <Check className="w-4 h-4 text-emerald-500" />
+                                                        <span>Tandai Lunas</span>
+                                                    </button>
+                                                )
+                                            )}
 
-                                        <button
-                                            type="button"
-                                            onClick={() => { handleManualSync(); setIsActionDropdownOpen(false); }}
-                                            disabled={isSyncing}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer disabled:opacity-50"
-                                        >
-                                            <RotateCcw className={`w-4 h-4 text-blue-500 ${isSyncing ? 'animate-spin' : ''}`} />
-                                            <span>Sinkronisasi Data</span>
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setIsReassignModalOpen(true); setReassignSearch(''); setReassignResults([]); setSelectedEventIds([]); resetReassignDestination(); setIsActionDropdownOpen(false); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer"
+                                            >
+                                                <ArrowLeftRight className="w-4 h-4 text-amber-500" />
+                                                <span>Pindah Event</span>
+                                            </button>
 
-                                        {selectedPeriodId && (
-                                            <>
-                                                <div className="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setIsDeleteModalOpen(true); setIsActionDropdownOpen(false); }}
-                                                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors text-left cursor-pointer"
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                    <span>Hapus Periode</span>
-                                                </button>
-                                            </>
-                                        )}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                                            <button
+                                                type="button"
+                                                onClick={() => { handleManualSync(); setIsActionDropdownOpen(false); }}
+                                                disabled={isSyncing}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left cursor-pointer disabled:opacity-50"
+                                            >
+                                                <RotateCcw className={`w-4 h-4 text-blue-500 ${isSyncing ? 'animate-spin' : ''}`} />
+                                                <span>Sinkronisasi Data</span>
+                                            </button>
+
+                                            {selectedPeriodId && (
+                                                <>
+                                                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-1"></div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setIsDeleteModalOpen(true); setIsActionDropdownOpen(false); }}
+                                                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors text-left cursor-pointer"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                        <span>Hapus Periode</span>
+                                                    </button>
+                                                </>
+                                            )}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2240,11 +2281,11 @@ export default function PayableRekap() {
                             initial={{ opacity: 0, y: -6 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -6 }}
-                            className="mb-4 flex items-center gap-3 rounded-xl border border-indigo-200/80 bg-indigo-50/80 px-3.5 py-3 dark:border-indigo-800/60 dark:bg-indigo-950/30"
+                            className="mb-4 flex items-center gap-3 rounded-xl border border-[#d5e0eb] bg-[#eff4f8] px-3.5 py-3 dark:border-[#344b63] dark:bg-[#263649]"
                         >
-                            <RotateCcw className="h-4 w-4 flex-shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
+                            <RotateCcw className="h-4 w-4 flex-shrink-0 animate-spin text-[#304674] dark:text-[#dbeaf8]" />
                             <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                                <p className="text-xs font-semibold text-[#304674] dark:text-[#dbeaf8]">
                                     {payableSyncStatus.status === 'queued'
                                         ? 'Sinkronisasi payable sedang mengantre'
                                         : 'Memperbarui histori payable'}
@@ -2253,7 +2294,7 @@ export default function PayableRekap() {
                                     Data tersimpan. Ringkasan dan periode akan diperbarui otomatis di latar belakang.
                                 </p>
                             </div>
-                            <span className="hidden flex-shrink-0 text-[10px] font-semibold uppercase text-indigo-500 sm:inline dark:text-indigo-400">
+                            <span className="hidden flex-shrink-0 text-[10px] font-semibold uppercase text-[#476796] dark:text-[#b9d3e8] sm:inline dark:text-[#b9d3e8]">
                                 {payableSyncStatus.status === 'queued' ? 'Menunggu worker' : 'Sedang diproses'}
                             </span>
                         </motion.div>
@@ -2262,22 +2303,22 @@ export default function PayableRekap() {
 
                 {isLoading ? (
                     <div className="flex justify-center items-center h-64">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#6b92b2]"></div>
                     </div>
                 ) : isDetailLoading ? (
                     // ── Skeleton Loading ─────────────────────────────────────────
                     <div className="space-y-4 animate-pulse">
                         {/* Top Section Skeleton: 4 metric cards + payment card */}
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+                        <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 lg:grid-cols-3">
                             {/* Left: 4 metric card skeletons */}
-                            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                            <div className={payableMetricGrid}>
                                 {[...Array(4)].map((_, i) => (
-                                    <div key={i} className="bg-white/70 dark:bg-slate-800/70 rounded-3xl p-5 border border-slate-200/50 dark:border-slate-700/50">
+                                    <div key={i} className="rounded-2xl border border-[#dce0e9] bg-[#f3f4f8] p-3.5 dark:border-[#434b5f] dark:bg-[#2b3243]">
                                         <div className="flex items-center gap-2 mb-3">
                                             <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700"></div>
                                             <div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded-full"></div>
                                         </div>
-                                        <div className="h-7 w-36 bg-slate-200 dark:bg-slate-700 rounded-xl mb-2"></div>
+                                        <div className="h-6 w-24 max-w-full bg-slate-200 dark:bg-slate-700 rounded-lg mb-1.5"></div>
                                         <div className="h-2.5 w-20 bg-slate-100 dark:bg-slate-700/60 rounded-full"></div>
                                     </div>
                                 ))}
@@ -2303,7 +2344,7 @@ export default function PayableRekap() {
                         </div>
 
                         {/* Bottom Section Skeleton: order table + return table */}
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+                        <div className={payableHistoryGrid}>
                             {[...Array(2)].map((_, tableIdx) => (
                                 <div key={tableIdx} className="bg-white/70 dark:bg-slate-800/70 rounded-3xl border border-slate-200/50 dark:border-slate-700/50 overflow-hidden">
                                     {/* Table header */}
@@ -2350,13 +2391,13 @@ export default function PayableRekap() {
                     </div>
                     // ── End Skeleton ──────────────────────────────────────────────
                 ) : !periodDetails ? (
-                    <div className="flex flex-col items-center justify-center h-64 text-center">
-                        <Wallet className="w-16 h-16 text-slate-300 dark:text-slate-600 mb-4" />
+                    <div className={`${payablePanel} flex min-h-48 flex-col items-center justify-center px-4 py-8 text-center`}>
+                        <Wallet className="mb-3 h-8 w-8 text-[#476796] dark:text-[#b9d3e8]" />
                         <p className="text-slate-500 dark:text-slate-400">Belum ada data periode yang dapat ditampilkan.</p>
                         <button
                             type="button"
                             onClick={openConfigModal}
-                            className="mt-4 text-indigo-500 hover:text-indigo-600 font-medium text-sm"
+                            className="mt-4 text-[#476796] dark:text-[#b9d3e8] hover:text-[#304674] font-medium text-sm"
                         >
                             Atur Konfigurasi Sekarang &rarr;
                         </button>
@@ -2364,109 +2405,13 @@ export default function PayableRekap() {
                 ) : (
                     <div className="space-y-4" ref={reportContainerRef}>
                         {/* Top Section: Metrics + Card Pembayaran */}
-                        <div id="tour-supplier-summary" className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+                        <div id="tour-supplier-summary" className="grid grid-cols-1 items-start gap-3 sm:gap-4 lg:grid-cols-3">
 
-                            {/* Left 2 Cols: 4 Metric Cards */}
-                            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-
-                                {/* Card 1: Sisa Tagihan (Soft Pastel Indigo Theme) */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 15 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    className="bg-indigo-50/70 dark:bg-indigo-950/30 backdrop-blur-xl rounded-3xl p-5 shadow-sm border border-indigo-100/80 dark:border-indigo-800/40 relative overflow-hidden flex flex-col justify-between"
-                                >
-                                    <div className="absolute -right-3 -top-3 p-4 opacity-10 text-indigo-500 pointer-events-none">
-                                        <Wallet className="w-24 h-24" />
-                                    </div>
-                                    <div className="relative z-10">
-                                        <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 mb-2">
-                                            <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center">
-                                                <Wallet className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
-                                            </div>
-                                            <span className="text-sm font-semibold">Total Tagihan</span>
-                                        </div>
-                                        <div className="text-2xl sm:text-3xl font-bold text-indigo-950 dark:text-indigo-100 tracking-tight">
-                                            {formatCurrency(dynamicNetPayable - periodDetails.period.total_paid)}
-                                        </div>
-                                    </div>
-                                    <div className="relative z-10 mt-4 flex items-center justify-end">
-                                        {filteredOrderEvents.length > 0 && (
-                                            <span className="text-xs text-indigo-600/70 dark:text-indigo-300/70 font-medium">
-                                                {filteredOrderEvents.length} transaksi
-                                            </span>
-                                        )}
-                                    </div>
-                                </motion.div>
-
-                                {/* Card 2: Total Pesanan (HPP) */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 15 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.05 }}
-                                    className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl p-5 shadow-sm border border-slate-200/50 dark:border-slate-700/50 flex flex-col justify-between"
-                                >
-                                    <div>
-                                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 mb-2">
-                                            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                                                <TrendingUp className="w-4 h-4 text-emerald-500" />
-                                            </div>
-                                            <span className="text-sm font-medium">Total Pesanan (HPP)</span>
-                                        </div>
-                                        <div className="text-2xl font-bold text-slate-800 dark:text-white">
-                                            {formatCurrency(dynamicTotalDebt)}
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 text-xs text-slate-400">
-                                        {filteredOrderEvents.length} pesanan tercatat
-                                    </div>
-                                </motion.div>
-
-                                {/* Card 3: Retur & Batal */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 15 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.1 }}
-                                    className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl p-5 shadow-sm border border-slate-200/50 dark:border-slate-700/50 flex flex-col justify-between"
-                                >
-                                    <div>
-                                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 mb-2">
-                                            <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center">
-                                                <TrendingDown className="w-4 h-4 text-rose-500" />
-                                            </div>
-                                            <span className="text-sm font-medium">Retur & Batal</span>
-                                        </div>
-                                        <div className="text-2xl font-bold text-rose-500">
-                                            {formatCurrency(dynamicTotalReduction)}
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 text-xs text-slate-400">
-                                        {filteredReturnEvents.length} pengurangan dicatat
-                                    </div>
-                                </motion.div>
-
-                                {/* Card 4: Total Dibayar */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 15 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.15 }}
-                                    className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl p-5 shadow-sm border border-slate-200/50 dark:border-slate-700/50 flex flex-col justify-between"
-                                >
-                                    <div>
-                                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 mb-2">
-                                            <div className="w-8 h-8 rounded-full bg-cyan-500/10 flex items-center justify-center">
-                                                <CheckCircle2 className="w-4 h-4 text-cyan-500" />
-                                            </div>
-                                            <span className="text-sm font-medium">Total Hutang Supplier</span>
-                                        </div>
-                                        <div className="text-2xl font-bold text-cyan-500">
-                                            {formatCurrency(periodDetails.period.total_paid)}
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 text-xs text-slate-400">
-                                        {(periodDetails.payments || []).length} hutang terverifikasi
-                                    </div>
-                                </motion.div>
-
+                            <div className={payableMetricGrid}>
+                                <DashboardMetricCard label="Total Tagihan" value={formatCurrency(dynamicNetPayable - periodDetails.period.total_paid)} detail={`${filteredOrderEvents.length.toLocaleString("id-ID")} transaksi`} icon={Wallet} tone="navy" compact />
+                                <DashboardMetricCard label="Total Pesanan (HPP)" value={formatCurrency(dynamicTotalDebt)} detail={`${filteredOrderEvents.length.toLocaleString("id-ID")} pesanan tercatat`} icon={TrendingUp} tone="blue" compact />
+                                <DashboardMetricCard label="Retur & Batal" value={formatCurrency(dynamicTotalReduction)} detail={`${filteredReturnEvents.length.toLocaleString("id-ID")} pengurangan dicatat`} icon={TrendingDown} tone="sand" compact />
+                                <DashboardMetricCard label="Total Hutang Supplier" value={formatCurrency(periodDetails.period.total_paid)} detail={`${periodDetails.payments.length.toLocaleString("id-ID")} hutang terverifikasi`} icon={CheckCircle2} tone="slate" compact />
                             </div>
 
                             {/* Right 1 Col: Card Hutang Supplier */}
@@ -2475,22 +2420,22 @@ export default function PayableRekap() {
                                 initial={{ opacity: 0, y: 15 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.2 }}
-                                className="lg:col-span-1 bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 overflow-hidden flex flex-col justify-between"
+                                className={`${payablePanel} overflow-hidden`}
                             >
-                                <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-3 dark:border-slate-700 sm:px-4">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
-                                            <CreditCard className="w-4 h-4 text-indigo-500" />
+                                        <div className="w-8 h-8 rounded-full bg-[#eff4f8] dark:bg-[#263649] flex items-center justify-center">
+                                            <CreditCard className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8]" />
                                         </div>
                                         <div>
-                                            <h3 className="text-sm font-bold text-slate-800 dark:text-white">Data Hutang Supplier</h3>
+                                            <h3 className={payableTitle}>Data Hutang Supplier</h3>
                                             <p className="text-[11px] text-slate-400">{periodDetails.payments.length} data</p>
                                         </div>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={openPaymentModal}
-                                        className="flex items-center gap-1 px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm shadow-indigo-500/30 cursor-pointer"
+                                        className={`${payablePrimary} ${payableFocus}`}
                                         title="Tambah Hutang Supplier Baru"
                                     >
                                         <Plus className="w-3.5 h-3.5" />
@@ -2500,7 +2445,7 @@ export default function PayableRekap() {
                                 <div className="p-4 sm:p-5 flex-1 overflow-y-auto max-h-[260px]">
                                     <div className="space-y-3">
                                         {periodDetails.payments.map(payment => (
-                                            <div key={payment.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/20 transition-colors">
+                                            <div key={payment.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 hover:border-[#6b92b2]/20 transition-colors">
                                                 <div className="flex justify-between items-start">
                                                     <div>
                                                         <p className="text-sm font-bold text-slate-800 dark:text-white mb-0.5">
@@ -2511,10 +2456,7 @@ export default function PayableRekap() {
                                                         </p>
                                                         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                                             {payment.supplier && (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50">
-                                                                    <Building2 className="w-2.5 h-2.5" />
-                                                                    {payment.supplier.name}
-                                                                </span>
+                                                                <SupplierLabel name={payment.supplier.name} />
                                                             )}
                                                             <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-700 px-2 py-0.5 rounded border border-slate-100 dark:border-slate-700/50">
                                                                 {formatDate(payment.payment_date).split(',')[0]}
@@ -2524,7 +2466,7 @@ export default function PayableRekap() {
                                                     <div className="flex items-center gap-1">
                                                         <button 
                                                             onClick={() => handleEditPayment(payment)}
-                                                            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-slate-400 hover:text-[#304674] hover:bg-[#eff4f8] dark:hover:bg-indigo-900/30 rounded-lg transition-colors cursor-pointer"
                                                             title="Edit Hutang"
                                                         >
                                                             <Settings className="w-3.5 h-3.5" />
@@ -2550,7 +2492,7 @@ export default function PayableRekap() {
                                                 <button
                                                     type="button"
                                                     onClick={openPaymentModal}
-                                                    className="mt-2 text-xs text-indigo-500 hover:text-indigo-600 font-semibold cursor-pointer"
+                                                    className="mt-2 text-xs text-[#476796] dark:text-[#b9d3e8] hover:text-[#304674] font-semibold cursor-pointer"
                                                 >
                                                     + Tambah Hutang Supplier
                                                 </button>
@@ -2564,9 +2506,9 @@ export default function PayableRekap() {
 
                         {/* Bottom Section: Riwayat Order & Riwayat Pengembalian */}
                         <div>
-                            <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className={`${payablePanel} mb-3 flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4`}>
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-800 dark:text-white">Riwayat transaksi</h2>
+                                    <h2 className={payableTitle}>Riwayat transaksi</h2>
                                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                         Kelola order, pembatalan, dan pengembalian dalam periode ini.
                                     </p>
@@ -2577,7 +2519,7 @@ export default function PayableRekap() {
                                         type="button"
                                         onClick={startBulkSelection}
                                         disabled={orderEvents.length + returnEvents.length === 0}
-                                        className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-amber-300 hover:text-amber-700 dark:hover:text-amber-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                        className={`${payableAction} ${payableFocus}`}
                                     >
                                         <ArrowLeftRight className="w-3.5 h-3.5" />
                                         Pindah massal
@@ -2608,7 +2550,7 @@ export default function PayableRekap() {
                                 )}
                             </div>
 
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+                            <div className={payableHistoryGrid}>
 
                             {/* Left: Riwayat Order (with Search Bar) */}
                             <motion.div
@@ -2616,15 +2558,15 @@ export default function PayableRekap() {
                                 initial={{ opacity: 0, y: 15 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.1 }}
-                                className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 flex flex-col"
+                                className={payablePanel}
                             >
-                                <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-3 py-3 dark:border-slate-700 sm:px-4">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0">
-                                            <TrendingUp className="w-4 h-4 text-cyan-500" />
+                                        <div className="w-8 h-8 rounded-full bg-[#eff4f8] dark:bg-[#263649] flex items-center justify-center flex-shrink-0">
+                                            <TrendingUp className="w-4 h-4 text-[#476796] dark:text-[#b9d3e8]" />
                                         </div>
                                         <div>
-                                            <h3 className="text-sm font-bold text-slate-800 dark:text-white">Riwayat Order</h3>
+                                            <h3 className={payableTitle}>Riwayat Order</h3>
                                             <span className="text-[10px] text-slate-400">
                                                 {filteredOrderEvents.length} dari {orderEvents.length} order
                                             </span>
@@ -2637,8 +2579,10 @@ export default function PayableRekap() {
                                             <div className="relative w-full sm:w-[190px]" ref={statusDropdownRef}>
                                                 <button
                                                     type="button"
+                                                    aria-expanded={isStatusDropdownOpen}
+                                                    aria-label="Filter status order"
                                                     onClick={() => setIsStatusDropdownOpen(!isStatusDropdownOpen)}
-                                                    className="flex items-center justify-between w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 py-1.5 pl-3.5 pr-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#304674] dark:focus:ring-blue-500 shadow-sm text-xs transition-all hover:border-gray-300 dark:hover:border-slate-600 cursor-pointer"
+                                                    className={`${payableSelect} ${payableFocus}`}
                                                 >
                                                     <span className="truncate pr-2 font-medium">
                                                         {orderStatusFilter === 'ALL'
@@ -2660,7 +2604,7 @@ export default function PayableRekap() {
                                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                                             transition={{ duration: 0.2, ease: "easeOut" }}
-                                                            className="absolute right-0 mt-2 w-full min-w-[210px] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-40 origin-top"
+                                                            className="absolute right-0 mt-2 w-full max-w-[calc(100vw-4rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-40 origin-top"
                                                         >
                                                             <div className="max-h-64 overflow-y-auto p-2">
                                                                 <button
@@ -2670,7 +2614,7 @@ export default function PayableRekap() {
                                                                         setIsStatusDropdownOpen(false);
                                                                     }}
                                                                     className={`w-full flex items-center justify-between text-left px-3 py-2 text-xs font-medium rounded-xl transition-colors cursor-pointer ${orderStatusFilter === 'ALL'
-                                                                        ? "bg-[#304674] text-white dark:bg-blue-600"
+                                                                        ? "bg-[#304674] text-white dark:bg-[#334b79]"
                                                                         : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                                                                         }`}
                                                                 >
@@ -2698,7 +2642,7 @@ export default function PayableRekap() {
                                                                                 setIsStatusDropdownOpen(false);
                                                                             }}
                                                                             className={`w-full flex items-center justify-between text-left px-3 py-2 mt-1 text-xs font-medium rounded-xl transition-colors cursor-pointer ${isSelected
-                                                                                ? "bg-[#304674] text-white dark:bg-blue-600"
+                                                                                ? "bg-[#304674] text-white dark:bg-[#334b79]"
                                                                                 : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                                                                                 }`}
                                                                         >
@@ -2724,6 +2668,7 @@ export default function PayableRekap() {
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5 pointer-events-none" />
                                             <input
                                                 type="text"
+                                                aria-label="Cari order ID atau produk"
                                                 placeholder="Cari order ID atau produk..."
                                                 value={orderSearch}
                                                 onChange={e => setOrderSearch(e.target.value)}
@@ -2750,9 +2695,9 @@ export default function PayableRekap() {
                                         </button>
                                     </div>
                                 </div>
-                                <div className="overflow-x-auto flex-1 max-h-[440px] overflow-y-auto rounded-b-3xl">
+                                <div tabIndex={0} role="region" aria-label="Tabel riwayat order" className="max-h-[440px] min-w-0 overflow-auto overscroll-x-contain rounded-b-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6b92b2]">
                                     <table className="w-full text-left text-sm whitespace-nowrap">
-                                        <thead className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 sticky top-0 backdrop-blur-sm z-10">
+                                        <thead className="sticky top-0 z-10 bg-[#f3f4f8] text-xs text-[#38465f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
                                             <tr>
                                                 {isBulkSelectionMode && (
                                                     <th className="w-11 px-3 py-3 text-center">
@@ -2787,7 +2732,7 @@ export default function PayableRekap() {
                                                     onClick={() => isBulkSelectionMode ? toggleEventSelection(ev.id) : handleNavigateToDetail(ev.order_id)}
                                                     className={`transition-colors group cursor-pointer ${selectedEventIds.includes(ev.id)
                                                         ? 'bg-amber-50/80 dark:bg-amber-500/10'
-                                                        : 'hover:bg-indigo-50/40 dark:hover:bg-slate-700/30'
+                                                        : 'hover:bg-[#eff4f8]/40 dark:hover:bg-slate-700/30'
                                                     }`}
                                                     title={isBulkSelectionMode ? "Pilih event" : (ev.order_id ? "Klik untuk melihat detail pesanan (tab baru)" : "")}
                                                 >
@@ -2830,27 +2775,7 @@ export default function PayableRekap() {
                                                                 )}
                                                             </button>
                                                         </div>
-                                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                                            {ev.platform && (
-                                                                <span className={`inline-block text-[10px] uppercase font-semibold px-2 py-0.5 rounded ${ev.platform.toLowerCase().includes('shopee')
-                                                                    ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-600 dark:text-orange-400'
-                                                                    : ev.platform.toLowerCase().includes('tiktok')
-                                                                        ? 'bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400'
-                                                                        : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
-                                                                    }`}>
-                                                                    {ev.platform}
-                                                                </span>
-                                                            )}
-                                                            {ev.order_status && (
-                                                                <StatusBadge status={ev.order_status} platform={ev.platform} />
-                                                            )}
-                                                            {ev.supplier_info && (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50">
-                                                                    <Building2 className="w-2.5 h-2.5" />
-                                                                    {ev.supplier_info.name}
-                                                                </span>
-                                                            )}
-                                                        </div>
+                                                        <EventBadges platform={ev.platform} status={ev.order_status} supplierName={ev.supplier_info?.name} />
                                                     </td>
                                                     <td className="px-5 py-3.5 align-middle">
                                                         {ev.first_product ? (
@@ -2920,15 +2845,15 @@ export default function PayableRekap() {
                                 initial={{ opacity: 0, y: 15 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ delay: 0.15 }}
-                                className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/50 dark:border-slate-700/50 overflow-hidden flex flex-col"
+                                className={payablePanel}
                             >
-                                <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-3 py-3 dark:border-slate-700 sm:px-4">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center flex-shrink-0">
+                                        <div className="w-8 h-8 rounded-full bg-[#f8f4ec] dark:bg-[#39332b] flex items-center justify-center flex-shrink-0">
                                             <TrendingDown className="w-4 h-4 text-rose-500" />
                                         </div>
                                         <div>
-                                            <h3 className="text-sm font-bold text-slate-800 dark:text-white">Riwayat Pembatalan & Pengembalian</h3>
+                                            <h3 className={payableTitle}>Riwayat Pembatalan & Pengembalian</h3>
                                             <span className="text-[10px] text-slate-400">
                                                 {filteredReturnEvents.length} dari {returnEvents.length} pembatalan & pengembalian
                                             </span>
@@ -2936,11 +2861,12 @@ export default function PayableRekap() {
                                     </div>
 
                                     {/* Search Return Input */}
-                                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                                        <div className="relative flex-1 sm:w-60">
+                                    <div className="flex min-w-0 items-center gap-2 w-full sm:w-auto">
+                                        <div className="relative min-w-0 flex-1 sm:w-60">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5 pointer-events-none" />
                                             <input
                                                 type="text"
+                                                aria-label="Cari pembatalan atau pengembalian"
                                                 placeholder="Cari return, order ID, produk..."
                                                 value={returnSearch}
                                                 onChange={e => setReturnSearch(e.target.value)}
@@ -2967,9 +2893,9 @@ export default function PayableRekap() {
                                         </button>
                                     </div>
                                 </div>
-                                <div className="overflow-x-auto flex-1 max-h-[440px] overflow-y-auto">
+                                <div tabIndex={0} role="region" aria-label="Tabel pembatalan dan pengembalian" className="max-h-[440px] min-w-0 overflow-auto overscroll-x-contain rounded-b-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6b92b2]">
                                     <table className="w-full text-left text-sm whitespace-nowrap">
-                                        <thead className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 sticky top-0 backdrop-blur-sm z-10">
+                                        <thead className="sticky top-0 z-10 bg-[#f3f4f8] text-xs text-[#38465f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
                                             <tr>
                                                 {isBulkSelectionMode && (
                                                     <th className="w-11 px-3 py-3 text-center">
@@ -3031,14 +2957,10 @@ export default function PayableRekap() {
                                                         </div>
                                                     </td>
                                                     <td className="px-5 py-3.5 align-middle">
-                                                        <div className="flex flex-col items-start gap-1">
-                                                            <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/10 text-rose-500">
-                                                                {getReturnLabel(ev.source_type)}
-                                                            </span>
-                                                            {ev.source_type === 'SELLER_LATE_CANCEL' && (
-                                                                <span className="px-2 py-0.5 rounded text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
-                                                                    Dibayar periode sebelumnya
-                                                                </span>
+                                                        <div className="flex max-w-48 flex-col items-start gap-1.5">
+                                                            <PayableBadge tone={ev.source_type === "RETURN_ORDER" ? "sand" : "rose"} nowrap>{getReturnLabel(ev.source_type)}</PayableBadge>
+                                                            {["SELLER_LATE_CANCEL", "BUYER_CANCEL", "ORDER_CANCEL"].includes(ev.source_type) && ev.original_period_id && (
+                                                                <PayableBadge tone="sand">Koreksi periode sebelumnya</PayableBadge>
                                                             )}
                                                         </div>
                                                     </td>
@@ -3060,22 +2982,7 @@ export default function PayableRekap() {
                                                                 )}
                                                             </button>
                                                         </div>
-                                                        {ev.platform && (
-                                                            <span className={`mt-1 inline-block text-[10px] uppercase font-semibold px-2 py-0.5 rounded ${ev.platform.toLowerCase().includes('shopee')
-                                                                ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-600 dark:text-orange-400'
-                                                                : ev.platform.toLowerCase().includes('tiktok')
-                                                                    ? 'bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400'
-                                                                    : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
-                                                                }`}>
-                                                                {ev.platform}
-                                                            </span>
-                                                        )}
-                                                        {ev.supplier_info && (
-                                                            <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50">
-                                                                <Building2 className="w-2.5 h-2.5" />
-                                                                {ev.supplier_info.name}
-                                                            </span>
-                                                        )}
+                                                        <EventBadges platform={ev.platform} supplierName={ev.supplier_info?.name} />
                                                     </td>
                                                     <td className="px-5 py-3.5 align-middle">
                                                         {ev.first_product ? (
@@ -3110,7 +3017,7 @@ export default function PayableRekap() {
                                                             <span className="text-xs text-slate-400 italic">-</span>
                                                         )}
                                                     </td>
-                                                    <td className="px-5 py-3.5 font-bold text-xs text-right text-rose-500 align-middle">
+                                                    <td className="px-5 py-3.5 font-bold text-xs text-right tabular-nums text-[#604d37] dark:text-[#f2e6d3] align-middle">
                                                         -{formatCurrency(Math.abs(ev.amount))}
                                                     </td>
                                                     <td className="w-12 px-3 py-3.5 text-center align-middle">
@@ -3150,10 +3057,9 @@ export default function PayableRekap() {
                     {/* Derived state for single supplier mode */}
                     {/* Initial Config Modal (first setup) */}
                     {isConfigModalOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsConfigModalOpen(false)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden">
-                                <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-1">Atur Periode Pertama</h2>
+                        <ModalOverlay onBackdropClick={() => setIsConfigModalOpen(false)}>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Atur Periode Pertama" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
+                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Atur Periode Pertama</h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
                                     Tentukan tanggal mulai dan durasi untuk {suppliers.find(supplier => supplier.id === activeSupplierId)?.name || 'supplier ini'}. Periode berikutnya akan dibuat otomatis.
                                 </p>
@@ -3176,7 +3082,7 @@ export default function PayableRekap() {
                                                             : current.first_period_start,
                                                     }))}
                                                     className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${configForm.period_type === value
-                                                        ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                                        ? 'bg-white dark:bg-slate-700 text-[#304674] dark:text-[#dbeaf8] shadow-sm'
                                                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                                                 >
                                                     {label}
@@ -3198,7 +3104,7 @@ export default function PayableRekap() {
                                                     ? normalizeMonthlyStartValue(e.target.value)
                                                     : e.target.value
                                             })}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                         />
                                         <p className="text-[10px] text-slate-400 mt-1">
                                             {configForm.period_type === 'months'
@@ -3218,7 +3124,7 @@ export default function PayableRekap() {
                                                 }))}
                                                     className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                                                         parseInt(configForm[configForm.period_type === 'months' ? 'length_months' : 'length_days']) === length
-                                                            ? 'bg-indigo-500 text-white border-indigo-500'
+                                                            ? 'bg-[#304674] text-white border-[#6b92b2]'
                                                             : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
                                                     }`}>{length} {configForm.period_type === 'months' ? 'bln' : 'hari'}</button>
                                             ))}
@@ -3233,32 +3139,31 @@ export default function PayableRekap() {
                                                 ...configForm,
                                                 [configForm.period_type === 'months' ? 'length_months' : 'length_days']: e.target.value
                                             })}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                             placeholder={configForm.period_type === 'months' ? 'Jumlah bulan per periode' : 'Jumlah hari per periode'}
                                         />
                                     </div>
                                     <div className="flex gap-3 pt-4">
                                         <button type="button" onClick={() => setIsConfigModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
-                                        <button type="submit" className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Mulai &amp; Sinkronkan</button>
+                                        <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Mulai &amp; Sinkronkan</button>
                                     </div>
                                 </form>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Settings Modal: change duration only */}
                     {isSettingsModalOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { setIsSettingsModalOpen(false); setSettingsDurationConfirm(false); }}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden">
+                        <ModalOverlay onBackdropClick={() => { setIsSettingsModalOpen(false); setSettingsDurationConfirm(false); }}>
+                            <motion.div role="dialog" aria-modal="true" aria-label={settingsDurationConfirm ? "Konfirmasi Perubahan Durasi" : "Pengaturan Periode"} initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
                                 {!settingsDurationConfirm ? (
                                     <>
                                         <div className="flex items-center gap-3 mb-4">
-                                            <div className="w-10 h-10 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center">
-                                                <Settings className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                                            <div className="w-10 h-10 rounded-2xl bg-[#e1eaf3] dark:bg-[#263649]/50 flex items-center justify-center">
+                                                <Settings className="w-5 h-5 text-[#304674] dark:text-[#b9d3e8]" />
                                             </div>
                                             <div>
-                                                <h2 className="text-lg font-bold text-slate-800 dark:text-white">Pengaturan Periode</h2>
+                                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8]">Pengaturan Periode</h2>
                                                 <p className="text-xs text-slate-500">Ubah durasi periode berjalan</p>
                                             </div>
                                         </div>
@@ -3275,7 +3180,7 @@ export default function PayableRekap() {
                                                             type="button"
                                                             onClick={() => setSettingsForm(current => ({ ...current, period_type: value }))}
                                                             className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${settingsForm.period_type === value
-                                                                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                                                                ? 'bg-white dark:bg-slate-700 text-[#304674] dark:text-[#dbeaf8] shadow-sm'
                                                                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                                                         >
                                                             {label}
@@ -3298,7 +3203,7 @@ export default function PayableRekap() {
                                                         }))}
                                                             className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                                                                 parseInt(settingsForm[settingsForm.period_type === 'months' ? 'length_months' : 'length_days']) === length
-                                                                    ? 'bg-indigo-500 text-white border-indigo-500'
+                                                                    ? 'bg-[#304674] text-white border-[#6b92b2]'
                                                                     : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
                                                             }`}>{length} {settingsForm.period_type === 'months' ? 'bln' : 'hari'}</button>
                                                     ))}
@@ -3312,14 +3217,14 @@ export default function PayableRekap() {
                                                         ...current,
                                                         [current.period_type === 'months' ? 'length_months' : 'length_days']: parseInt(e.target.value) || 1
                                                     }))}
-                                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                                 />
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Kapan Diterapkan?</label>
                                                 <div className="space-y-2">
                                                     <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                                        settingsForm.apply_mode === 'future' ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-900/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                                                        settingsForm.apply_mode === 'future' ? 'border-indigo-400 bg-[#eff4f8] dark:bg-[#263649]/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
                                                     }`}>
                                                         <input type="radio" name="apply_mode" value="future" checked={settingsForm.apply_mode === 'future'} onChange={() => setSettingsForm(f => ({ ...f, apply_mode: 'future' }))} className="mt-0.5" />
                                                         <div>
@@ -3341,7 +3246,7 @@ export default function PayableRekap() {
                                         </div>
                                         <div className="flex gap-3 pt-5">
                                             <button type="button" onClick={() => { setIsSettingsModalOpen(false); setSettingsDurationConfirm(false); }} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
-                                            <button type="button" onClick={() => setSettingsDurationConfirm(true)} className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Lanjutkan</button>
+                                            <button type="button" onClick={() => setSettingsDurationConfirm(true)} className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Lanjutkan</button>
                                         </div>
                                     </>
                                 ) : (
@@ -3350,7 +3255,7 @@ export default function PayableRekap() {
                                         <div className="w-14 h-14 rounded-full bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center mx-auto mb-4">
                                             <AlertTriangle className="w-7 h-7 text-amber-500" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Konfirmasi Perubahan Durasi</h3>
+                                        <h3 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Konfirmasi Perubahan Durasi</h3>
                                         <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">
                                             Pola periode akan diubah menjadi <strong>
                                                 {settingsForm.period_type === 'months'
@@ -3365,29 +3270,28 @@ export default function PayableRekap() {
                                         </p>
                                         <div className="flex gap-3">
                                             <button type="button" onClick={() => setSettingsDurationConfirm(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Kembali</button>
-                                            <button type="button" onClick={handleSaveDuration} disabled={isSettingsSaving} className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">
+                                            <button type="button" onClick={handleSaveDuration} disabled={isSettingsSaving} className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">
                                                 {isSettingsSaving ? 'Menyimpan...' : 'Ya, Terapkan'}
                                             </button>
                                         </div>
                                     </div>
                                 )}
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Manual Period Modal (hidden access via id="btn-create-manual-period") */}
                     {isManualPeriodOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsManualPeriodOpen(false)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden">
-                                <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-1">Buat Periode Manual</h2>
+                        <ModalOverlay onBackdropClick={() => setIsManualPeriodOpen(false)}>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Buat Periode Manual" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
+                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Buat Periode Manual</h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Periode ini tidak akan terpengaruh oleh sistem otomatis.</p>
                                 <form onSubmit={handleCreateManualPeriod} className="space-y-4">
                                     <div>
                                         <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nama Periode</label>
                                         <input type="text" required value={manualPeriodForm.name}
                                             onChange={e => setManualPeriodForm(f => ({ ...f, name: e.target.value }))}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                             placeholder="Periode Khusus" />
                                     </div>
                                     <div className="grid grid-cols-2 gap-3">
@@ -3395,35 +3299,28 @@ export default function PayableRekap() {
                                             <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tanggal Mulai</label>
                                             <input type="datetime-local" required value={manualPeriodForm.start_date}
                                                 onChange={e => setManualPeriodForm(f => ({ ...f, start_date: e.target.value }))}
-                                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tanggal Selesai</label>
                                             <input type="datetime-local" required value={manualPeriodForm.end_date}
                                                 onChange={e => setManualPeriodForm(f => ({ ...f, end_date: e.target.value }))}
-                                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50" />
                                         </div>
                                     </div>
                                     <div className="flex gap-3 pt-2">
                                         <button type="button" onClick={() => setIsManualPeriodOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
-                                        <button type="submit" className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Buat Periode</button>
+                                        <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Buat Periode</button>
                                     </div>
                                 </form>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Quick reassignment from table rows and bulk selection */}
                     {isQuickReassignOpen && !reassignConfirmOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-                                onClick={closeQuickReassign}
-                            />
-                            <motion.div
+                        <ModalOverlay onBackdropClick={closeQuickReassign}>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Pindahkan Event"
                                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -3435,7 +3332,7 @@ export default function PayableRekap() {
                                             <ArrowLeftRight className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                                         </div>
                                         <div>
-                                            <h2 className="text-base font-bold text-slate-800 dark:text-white">
+                                            <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
                                                 {selectedEventIds.length > 1 ? 'Pindahkan Event Massal' : 'Pindahkan Event'}
                                             </h2>
                                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -3509,14 +3406,13 @@ export default function PayableRekap() {
                                     </button>
                                 </div>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Event Reassignment Modal */}
                     {isReassignModalOpen && !reassignConfirmOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsReassignModalOpen(false)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-2xl rounded-3xl shadow-2xl ring-1 ring-white/10 overflow-hidden flex flex-col max-h-[90vh]">
+                        <ModalOverlay onBackdropClick={() => setIsReassignModalOpen(false)}>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Pindahkan Event" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-2xl rounded-2xl shadow-2xl ring-1 ring-white/10 overflow-hidden flex flex-col max-h-[calc(100dvh-3rem)]">
                                 {/* Header */}
                                 <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-700/50">
                                     <div className="flex items-center gap-3">
@@ -3524,7 +3420,7 @@ export default function PayableRekap() {
                                             <ArrowLeftRight className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                                         </div>
                                         <div>
-                                            <h2 className="text-base font-bold text-slate-800 dark:text-white">Pindahkan Event</h2>
+                                            <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">Pindahkan Event</h2>
                                             <p className="text-xs text-slate-500">Cari event, lalu pilih pindah periode atau supplier</p>
                                         </div>
                                     </div>
@@ -3658,22 +3554,21 @@ export default function PayableRekap() {
                                     </div>
                                 )}
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Reassign Confirm Sub-Modal */}
                     {reassignConfirmOpen && (
-                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 text-center">
+                        <ModalOverlay confirmation>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Pastikan Pemindahan" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-sm rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 text-center">
                                 <div className="w-14 h-14 bg-amber-100 dark:bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <ArrowLeftRight className="w-7 h-7 text-amber-500" />
                                 </div>
-                                <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Pastikan Pemindahan</h3>
+                                <h3 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Pastikan Pemindahan</h3>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
                                     <strong>{selectedEventIds.length} event</strong> akan dipindahkan {reassignMode === 'supplier' ? 'ke supplier dan periode:' : 'ke periode:'}
                                 </p>
-                                <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 mb-5">
+                                <p className="text-sm font-semibold text-[#304674] dark:text-[#b9d3e8] mb-5">
                                     {reassignMode === 'supplier' && (
                                         <span className="mb-1 block text-slate-700 dark:text-slate-200">
                                             {suppliers.find(s => String(s.id) === String(reassignTargetSupplierId))?.name || 'Supplier tujuan'}
@@ -3689,14 +3584,13 @@ export default function PayableRekap() {
                                     </button>
                                 </div>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {isPaymentModalOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsPaymentModalOpen(false)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden">
-                                <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-4">{editingPaymentId ? 'Edit Hutang Supplier' : 'Tambah Hutang Supplier'}</h2>
+                        <ModalOverlay onBackdropClick={() => setIsPaymentModalOpen(false)}>
+                            <motion.div role="dialog" aria-modal="true" aria-label={editingPaymentId ? "Edit Hutang Supplier" : "Tambah Hutang Supplier"} initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
+                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-4">{editingPaymentId ? 'Edit Hutang Supplier' : 'Tambah Hutang Supplier'}</h2>
                                 <form onSubmit={handleSavePayment} className="space-y-4">
                                     {suppliers.length > 1 && (
                                         <div>
@@ -3719,7 +3613,7 @@ export default function PayableRekap() {
                                                 Supplier
                                             </label>
                                             <div className="w-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                                <Building2 className="w-4 h-4 text-indigo-500" />
+                                                <Building2 className="w-4 h-4 text-[#476796]" />
                                                 <span className="font-semibold text-xs">{suppliers[0].name}</span>
                                             </div>
                                         </div>
@@ -3731,7 +3625,7 @@ export default function PayableRekap() {
                                             required
                                             value={paymentForm.payment_date}
                                             onChange={e => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                         />
                                     </div>
                                     <div>
@@ -3742,7 +3636,7 @@ export default function PayableRekap() {
                                             required
                                             value={paymentForm.amount}
                                             onChange={e => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                             placeholder="Contoh: 1500000"
                                         />
                                     </div>
@@ -3753,27 +3647,26 @@ export default function PayableRekap() {
                                             required
                                             value={paymentForm.payment_method}
                                             onChange={e => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50"
                                             placeholder="Contoh: Pinjaman uang"
                                         />
                                     </div>
                                     <div className="flex gap-3 pt-4">
                                         <button type="button" onClick={() => setIsPaymentModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
-                                        <button type="submit" className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Simpan</button>
+                                        <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Simpan</button>
                                     </div>
                                 </form>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {isDeleteModalOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsDeleteModalOpen(false)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden text-center">
+                        <ModalOverlay onBackdropClick={() => setIsDeleteModalOpen(false)}>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Hapus Periode?" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden text-center">
                                 <div className="w-16 h-16 bg-rose-100 dark:bg-rose-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <Trash2 className="w-8 h-8 text-rose-500" />
                                 </div>
-                                <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Hapus Periode?</h2>
+                                <h2 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Periode?</h2>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
                                     Apakah Anda yakin ingin menghapus periode ini? Semua data transaksi dan catatan hutang supplier yang ada di dalamnya akan ikut terhapus. Tindakan ini tidak dapat dibatalkan.
                                 </p>
@@ -3782,17 +3675,16 @@ export default function PayableRekap() {
                                     <button onClick={handleDeletePeriod} className="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-rose-500/30">Ya, Hapus</button>
                                 </div>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {paymentToDelete && (
-                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setPaymentToDelete(null)}></motion.div>
-                            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl ring-1 ring-white/10 overflow-hidden text-center">
+                        <ModalOverlay onBackdropClick={() => setPaymentToDelete(null)} confirmation>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Hapus Hutang Supplier?" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-sm rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden text-center">
                                 <div className="w-16 h-16 bg-rose-100 dark:bg-rose-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <Trash2 className="w-8 h-8 text-rose-500" />
                                 </div>
-                                <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Hapus Hutang Supplier?</h2>
+                                <h2 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Hutang Supplier?</h2>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
                                     Apakah Anda yakin ingin menghapus data hutang sebesar <strong className="text-slate-700 dark:text-slate-300">{formatCurrency(paymentToDelete.amount)}</strong>? Tindakan ini tidak dapat dibatalkan.
                                 </p>
@@ -3803,7 +3695,7 @@ export default function PayableRekap() {
                                     </button>
                                 </div>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
 
                     {/* Supplier Onboarding Modal */}
@@ -3837,10 +3729,9 @@ export default function PayableRekap() {
 
                     {/* Payment Status Modal */}
                     {isPaymentStatusModalOpen && (
-                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsPaymentStatusModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-                            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl relative z-10 border border-slate-200 dark:border-slate-700">
-                                <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">
+                        <ModalOverlay onBackdropClick={() => setIsPaymentStatusModalOpen(false)} confirmation>
+                            <motion.div role="dialog" aria-modal="true" aria-label="Status Pelunasan" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl relative z-10 border border-slate-200 dark:border-slate-700">
+                                <h3 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">
                                     {targetPaymentStatus === 'PAID' ? 'Tandai Periode Lunas?' : 'Batal Tandai Lunas?'}
                                 </h3>
                                 <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
@@ -3859,7 +3750,7 @@ export default function PayableRekap() {
                                     </button>
                                 </div>
                             </motion.div>
-                        </div>
+                        </ModalOverlay>
                     )}
                 </AnimatePresence>
 

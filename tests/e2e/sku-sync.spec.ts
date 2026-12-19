@@ -138,7 +138,7 @@ async function mockMasterApis(page: Page, initialRows = [masterRow], initialDete
 test.describe('Master product and stock synchronization', () => {
   test('shows the merged per-SKU list and marketplace status', async ({ page }) => {
     await mockMasterApis(page);
-    await page.goto('/#/products');
+    await page.goto('/products');
 
     await expect(page.getByRole('heading', { name: 'Product Management' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Master Produk', exact: true })).toBeVisible();
@@ -150,7 +150,7 @@ test.describe('Master product and stock synchronization', () => {
 
   test('creates a user-owned master SKU without pushing stock automatically', async ({ page }) => {
     await mockMasterApis(page, []);
-    await page.goto('/#/products');
+    await page.goto('/products');
     await page.getByRole('button', { name: 'Tambah Master Produk' }).click();
 
     await page.getByLabel('Nama master produk').fill('Blazer Formal');
@@ -168,7 +168,7 @@ test.describe('Master product and stock synchronization', () => {
 
   test('edits stock and can explicitly queue marketplace synchronization', async ({ page }) => {
     await mockMasterApis(page);
-    await page.goto('/#/products');
+    await page.goto('/products');
     await page.getByRole('button', { name: 'Pengaturan SKU master' }).first().click();
     await page.getByRole('button', { name: 'Edit data' }).click();
 
@@ -186,7 +186,7 @@ test.describe('Master product and stock synchronization', () => {
 
   test('supports detail navigation, Rp500 HPP, page size, and bulk actions', async ({ page }) => {
     await mockMasterApis(page);
-    await page.goto('/#/products');
+    await page.goto('/products');
 
     const pageSizePromise = page.waitForRequest(request => request.url().includes('/api/master-products?') && request.url().includes('per_page=50'));
     await page.getByRole('button', { name: /^30/ }).click();
@@ -213,8 +213,8 @@ test.describe('Master product and stock synchronization', () => {
     const detailPagePromise = page.waitForEvent('popup');
     await page.getByRole('button', { name: new RegExp(masterRow.name) }).first().click();
     const detailPage = await detailPagePromise;
-    await expect(detailPage).toHaveURL(/#\/products\/master\/7$/);
-    await expect(page).toHaveURL(/#\/products$/);
+    await expect(detailPage).toHaveURL(/\/products\/master\/7$/);
+    await expect(page).toHaveURL(/\/products$/);
   });
 
   test('adds all or selected detected SKUs in bulk', async ({ page }) => {
@@ -231,7 +231,7 @@ test.describe('Master product and stock synchronization', () => {
       },
     ];
     await mockMasterApis(page, [], detections);
-    await page.goto('/#/products');
+    await page.goto('/products');
 
     await page.getByRole('button', { name: 'Tambah Massal' }).click();
     await expect(page.getByRole('heading', { name: 'Tambah SKU Master Secara Massal' })).toBeVisible();

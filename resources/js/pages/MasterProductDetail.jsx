@@ -93,14 +93,14 @@ export default function MasterProductDetail({ routeParams }) {
     }
 
     if (!product) {
-        return <AppLayout><div className="min-h-screen bg-slate-50 p-4 dark:bg-slate-900"><div className="mx-auto max-w-4xl py-20 text-center"><h1 className="text-xl font-bold text-slate-900 dark:text-white">Produk master tidak ditemukan</h1><a href="#/products" className="mt-4 inline-block text-sm font-semibold text-[#304674] dark:text-blue-400">Kembali ke Product Management</a></div></div></AppLayout>;
+        return <AppLayout><div className="min-h-screen bg-slate-50 p-4 dark:bg-slate-900"><div className="mx-auto max-w-4xl py-20 text-center"><h1 className="text-xl font-bold text-slate-900 dark:text-white">Produk master tidak ditemukan</h1><a href="/products" className="mt-4 inline-block text-sm font-semibold text-[#304674] dark:text-blue-400">Kembali ke Product Management</a></div></div></AppLayout>;
     }
 
     return (
         <AppLayout>
             <div className="min-h-screen bg-slate-50 px-2 py-3 dark:bg-slate-900 sm:px-4">
                 <div className="mx-auto max-w-7xl space-y-5 pb-10">
-                    <a href="#/products" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-[#304674] dark:text-slate-400 dark:hover:text-blue-400">
+                    <a href="/products" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-[#304674] dark:text-slate-400 dark:hover:text-blue-400">
                         <span className="material-symbols-rounded text-lg">arrow_back</span>
                         Master Produk
                     </a>

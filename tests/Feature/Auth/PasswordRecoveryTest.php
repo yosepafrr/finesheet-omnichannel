@@ -45,7 +45,7 @@ class PasswordRecoveryTest extends TestCase
         (new SendPasswordResetLink($user->email))->handle();
         Notification::assertSentTo($user, ResetPasswordLink::class, function ($notification) use ($user) {
             $mail = $notification->toMail($user);
-            $this->assertStringStartsWith('https://finesheet.id/#/reset-password?', $mail->actionUrl);
+            $this->assertStringStartsWith('https://finesheet.id/reset-password?', $mail->actionUrl);
             $this->assertStringContainsString(rawurlencode($user->email), $mail->actionUrl);
             $stored = DB::table('password_reset_tokens')->where('email', $user->email)->value('token');
             $this->assertNotSame($notification->token, $stored);

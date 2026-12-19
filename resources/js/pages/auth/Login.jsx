@@ -1,6 +1,7 @@
 import { useState } from "react";
 import axios from "axios";
 import GoogleLoginButton from "../../components/GoogleLoginButton";
+import FinesheetLogo from "../../components/FinesheetLogo";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 
 export default function Login() {
@@ -10,7 +11,7 @@ export default function Login() {
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const googleError = new URLSearchParams(window.location.hash.split('?')[1] || '').get('google_error');
+    const googleError = new URLSearchParams(window.location.search).get('google_error');
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -22,8 +23,7 @@ export default function Login() {
             await axios.get("/sanctum/csrf-cookie");
             await axios.post("/login", { login, password, remember });
             // Redirect to React dashboard on success with full reload to re-seed auth state & CSRF
-            window.location.href = "/#/dashboard";
-            window.location.reload();
+            window.location.assign("/dashboard");
         } catch (err) {
             if (err.response?.status === 422) {
                 setErrors(err.response.data.errors || {});
@@ -48,11 +48,9 @@ export default function Login() {
             <div className="w-full max-w-md relative z-10">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <a href="/" className="inline-block group">
-                        <span className="text-3xl font-bold tracking-tight items-center flex text-slate-900 dark:text-white group-hover:text-[#304674] dark:group-hover:text-blue-400 transition-colors">
-                            <ArrowLeft size={24} className="mr-4" />
-                            <span className="font-normal">fine</span>sheet
-                        </span>
+                    <a href="/" className="inline-flex items-center gap-1 text-[#304674] dark:text-[#dbeaf8]">
+                        <ArrowLeft size={20} aria-hidden="true" />
+                        <FinesheetLogo className="w-36" />
                     </a>
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                         Masuk ke dashboard Anda
@@ -145,7 +143,7 @@ export default function Login() {
                                 </span>
                             </label>
                             <a
-                                href="#/forgot-password"
+                                href="/forgot-password"
                                 className="text-sm font-medium text-[#304674] dark:text-blue-400 hover:underline"
                             >
                                 Lupa password?
@@ -184,7 +182,7 @@ export default function Login() {
                     <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
                         Belum punya akun?{" "}
                         <a
-                            href="#/register"
+                            href="/register"
                             className="font-bold text-[#304674] dark:text-blue-400 hover:underline"
                         >
                             Daftar sekarang

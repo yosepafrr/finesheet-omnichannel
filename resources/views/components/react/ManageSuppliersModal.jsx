@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -35,7 +35,7 @@ const normalizeMonthlyStartValue = (value) => {
     return `${value.slice(0, 8)}01${value.slice(10)}`;
 };
 
-export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], onUpdated, zIndex = 130 }) {
+export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], onUpdated }) {
     const [localSuppliers, setLocalSuppliers] = useState(suppliers);
     const [isDeletingId, setIsDeletingId] = useState(null);
     const [supplierToDelete, setSupplierToDelete] = useState(null);
@@ -299,19 +299,12 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
 
     if (!isOpen) return null;
 
-    return createPortal((
-        <div className="fixed inset-0 flex items-center justify-center p-3 sm:p-4 overflow-y-auto" style={{ zIndex }}>
-            {/* Backdrop */}
+    return (
+        <ModalOverlay onBackdropClick={onClose}>
             <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-slate-900/60 backdrop-blur-md"
-                onClick={onClose}
-            />
-
-            {/* Modal Dialog */}
-            <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="manage-suppliers-title"
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -324,7 +317,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                             <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                            <h2 className="text-base font-bold text-slate-800 dark:text-white">
+                            <h2 id="manage-suppliers-title" className="text-base font-bold text-slate-800 dark:text-white">
                                 Kelola Data Supplier
                             </h2>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -938,70 +931,62 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                 </div>
             </motion.div>
 
-            {/* Custom Delete Supplier Confirmation Modal */}
-            {typeof document !== 'undefined' && createPortal(
-                <AnimatePresence>
-                    {supplierToDelete && (
-                        <div className="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto" style={{ zIndex: zIndex + 10 }}>
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
-                                onClick={() => !isDeletingId && setSupplierToDelete(null)}
-                            />
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                                className="relative bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center z-10"
-                            >
-                                <div className="w-16 h-16 bg-rose-50 dark:bg-rose-950/40 rounded-2xl flex items-center justify-center mx-auto mb-4 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/40 shadow-sm">
-                                    <Trash2 className="w-8 h-8" />
-                                </div>
-                                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
-                                    Hapus Supplier?
-                                </h3>
-                                <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
-                                    Apakah Anda yakin ingin menghapus supplier <span className="font-semibold text-rose-600 dark:text-rose-400">"{supplierToDelete.name}"</span>?
-                                </p>
-                                <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 leading-relaxed text-left flex items-start gap-2.5">
-                                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                                    <span>
-                                        Produk yang sebelumnya dialokasikan ke supplier ini akan otomatis dilepas statusnya menjadi <strong className="text-slate-700 dark:text-slate-300 font-semibold">Belum Ditentukan (Unassigned)</strong>. Tindakan ini tidak dapat dibatalkan.
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        type="button"
-                                        disabled={isDeletingId}
-                                        onClick={() => setSupplierToDelete(null)}
-                                        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
-                                    >
-                                        Batal
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={isDeletingId}
-                                        onClick={handleConfirmDelete}
-                                        className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-sm font-semibold shadow-md shadow-rose-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                                    >
-                                        {isDeletingId ? (
-                                            <>
-                                                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                                <span>Menghapus...</span>
-                                            </>
-                                        ) : (
-                                            <span>Ya, Hapus</span>
-                                        )}
-                                    </button>
-                                </div>
-                            </motion.div>
-                        </div>
-                    )}
-                </AnimatePresence>,
-                document.body
-            )}
-        </div>
-    ), document.body);
+            <AnimatePresence>
+                {supplierToDelete && (
+                    <ModalOverlay confirmation onBackdropClick={() => !isDeletingId && setSupplierToDelete(null)}>
+                        <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="delete-supplier-title"
+                            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                            className="relative bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800 text-center z-10"
+                        >
+                            <div className="w-16 h-16 bg-rose-50 dark:bg-rose-950/40 rounded-2xl flex items-center justify-center mx-auto mb-4 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/40 shadow-sm">
+                                <Trash2 className="w-8 h-8" />
+                            </div>
+                            <h3 id="delete-supplier-title" className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+                                Hapus Supplier?
+                            </h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
+                                Apakah Anda yakin ingin menghapus supplier <span className="font-semibold text-rose-600 dark:text-rose-400">"{supplierToDelete.name}"</span>?
+                            </p>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mb-6 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 leading-relaxed text-left flex items-start gap-2.5">
+                                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                                <span>
+                                    Produk yang sebelumnya dialokasikan ke supplier ini akan otomatis dilepas statusnya menjadi <strong className="text-slate-700 dark:text-slate-300 font-semibold">Belum Ditentukan (Unassigned)</strong>. Tindakan ini tidak dapat dibatalkan.
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    disabled={isDeletingId}
+                                    onClick={() => setSupplierToDelete(null)}
+                                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={isDeletingId}
+                                    onClick={handleConfirmDelete}
+                                    className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-sm font-semibold shadow-md shadow-rose-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    {isDeletingId ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            <span>Menghapus...</span>
+                                        </>
+                                    ) : (
+                                        <span>Ya, Hapus</span>
+                                    )}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </ModalOverlay>
+                )}
+            </AnimatePresence>
+        </ModalOverlay>
+    );
 }

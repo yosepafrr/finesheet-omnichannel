@@ -45,6 +45,9 @@ class SyncMasterProductStocksJob implements ShouldBeUnique, ShouldQueue
             ->get();
 
         $variants->each(function (MasterProductVariant $variant) use ($skuSync, $stockSync, $bundleInventory) {
+            if ($variant->isDropship()) {
+                return;
+            }
             if ($variant->is_bundle) {
                 $bundleInventory->refreshBundle($variant);
 

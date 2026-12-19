@@ -31,6 +31,7 @@ class MasterProductVariant extends Model
 
     protected $casts = [
         'supplier_id' => 'integer',
+        'stock_profile_id' => 'integer',
         'attributes' => 'array',
         'variant_cluster_keys' => 'array',
         'hpp' => 'decimal:2',
@@ -50,6 +51,16 @@ class MasterProductVariant extends Model
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function stockProfile()
+    {
+        return $this->belongsTo(StockProfile::class);
+    }
+
+    public function isDropship(): bool
+    {
+        return $this->stockProfile?->kind === 'dropship';
     }
 
     public function syncGroup()

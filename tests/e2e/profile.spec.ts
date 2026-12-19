@@ -9,6 +9,7 @@ async function mockProfile(page, overrides = {}) {
         const path = new URL(route.request().url()).pathname;
         let result = {};
         if (path === '/api/user') result = user;
+        if (path === '/api/access/context') result = { is_owner_mode: true, active_profile: null, display_name: user.name, permissions: [], available_profiles: [] };
         if (path === '/api/stores') result = [];
         if (path === '/api/profile/identities') result = { user, pending, google_enabled: true, whatsapp_enabled: true };
         if (path === '/api/profile' && route.request().method() === 'PUT') user = { ...user, name: route.request().postDataJSON().name };
@@ -33,7 +34,7 @@ for (const width of [1440, 390]) {
         await mockProfile(page);
         const fixture = await readFile('public/images/google-g.png');
         await page.route('https://images.unsplash.com/**', route => route.fulfill({ contentType: 'image/png', body: fixture }));
-        await page.goto('/#/profile');
+        await page.goto('/profile');
         const banner = page.getByTestId('profile-banner').locator('img');
         await expect(banner).toBeVisible();
         expect(await banner.getAttribute('referrerpolicy')).toBe('no-referrer');
@@ -69,7 +70,7 @@ for (const width of [1440, 390]) {
 test('unavailable CDN does not block passwordless Google profile', async ({ page }) => {
     await mockProfile(page, { password_login_enabled: false, google_linked_at: '2026-12-04T00:00:00Z', google_email: 'tester@example.com' });
     await page.route('https://images.unsplash.com/**', route => route.abort());
-    await page.goto('/#/profile');
+    await page.goto('/profile');
     await expect(page.getByLabel('Banner tidak tersedia')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ganti gambar banner', exact: true })).toBeEnabled();
     const fixture = await readFile('public/images/google-g.png');
@@ -90,7 +91,7 @@ test('banner preferences are isolated per account and ignore invalid saved photo
     await mockProfile(page);
     const fixture = await readFile('public/images/google-g.png');
     await page.route('https://images.unsplash.com/**', route => route.fulfill({ contentType: 'image/png', body: fixture }));
-    await page.goto('/#/profile');
+    await page.goto('/profile');
     await expect(page.getByTestId('profile-banner').locator('img')).toHaveAttribute('src', profileBannerUrl(getProfileBanner(1).photo, 1600));
     await page.getByRole('button', { name: 'Ganti gambar banner', exact: true }).click();
     expect(await page.evaluate(() => localStorage.getItem('finesheet:profile-banner:v1:2'))).toBe('photo-1464822759023-fed622ff2c3b');

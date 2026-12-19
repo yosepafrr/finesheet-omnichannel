@@ -229,20 +229,21 @@ class MarketplaceEscrowSnapshotService
     /** @return Collection<int, array{escrow_amount: float}> */
     private function lightweightFinancialSummaries(Collection $orders): Collection
     {
-        return $orders->mapWithKeys(function (Order $order) {
-            $amount = $this->orderEscrowService->amount($order);
+        return $orders->mapWithKeys(fn (Order $order) => [
+            $order->id => ['escrow_amount' => $this->estimatedOrderAmount($order)],
+        ]);
+    }
 
-            if (
-                abs($amount) < 0.01
-                && ! $this->orderEscrowService->hasReturnOrFailedDelivery($order)
-                && is_numeric($order->sale_escrow_amount)
-                && (float) $order->sale_escrow_amount > 0
-            ) {
-                $amount = (float) $order->sale_escrow_amount;
-            }
+    public function estimatedOrderAmount(Order $order): float
+    {
+        $amount = $this->orderEscrowService->amount($order);
+        if (abs($amount) < 0.01
+            && ! $this->orderEscrowService->hasReturnOrFailedDelivery($order)
+            && (float) $order->sale_escrow_amount > 0) {
+            return (float) $order->sale_escrow_amount;
+        }
 
-            return [$order->id => ['escrow_amount' => $amount]];
-        });
+        return $amount;
     }
 
     /** @return array{total: float, order_count: int, active_order_count: int, settled_order_count: int, stores: Collection<int, array<string, mixed>>} */

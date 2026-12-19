@@ -1,92 +1,135 @@
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import AppLayout from "../../views/components/layouts/AppLayout";
-import { 
-    LayoutDashboard, 
-    TrendingUp, 
-    ShoppingCart, 
-    Wallet,
-    Store,
-    Calendar,
-    ChevronDown
-} from "lucide-react";
+import { CalendarDays, ShoppingCart, Store, TrendingUp, Wallet } from "lucide-react";
 import toast from "react-hot-toast";
 import ReactApexChart from "react-apexcharts";
+import AppLayout from "../../views/components/layouts/AppLayout";
+import DashboardChart from "@/components/ui/DashboardChart";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
+import FinesheetSelect from "@/components/ui/FinesheetSelect";
 import OnboardingTour from "@/components/OnboardingTour";
 import { useOnboarding } from "@/hooks/useOnboarding";
+import { useLanguage } from "@/localization/LanguageContext";
 
 const DASHBOARD_TOUR_STEPS = [
     {
         selector: "#tour-metrics > :first-child",
-        title: "Metrik Bisnis",
-        description: "Pantau pesanan yang perlu dikirim, GMV dan profit hari ini, serta status toko dalam satu tampilan.",
         position: "bottom",
     },
     {
         selector: "#tour-chart > :first-child",
-        title: "Grafik Tren",
-        description: "Lihat tren pesanan dan profit harian. Gunakan filter hari di atas untuk menyesuaikan rentang waktu.",
         position: "top",
     },
     {
         selector: null,
-        title: "Siap Digunakan!",
-        description: "Jelajahi sidebar untuk mengakses Daftar Pesanan, Produk, Profit Tracker, dan pengaturan Toko. Gunakan tombol ? kapan saja untuk membuka panduan ini kembali.",
         position: "bottom",
     },
 ];
 
-const formatRupiah = (number) => {
-    return new Intl.NumberFormat("id-ID", {
-        style: "currency",
-        currency: "IDR",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(number);
+const periods = [7, 14, 30];
+
+const pageSpacing = "mx-auto min-w-0 max-w-[1600px] space-y-3 sm:space-y-4";
+const panel = "min-w-0 rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800";
+const metricGrid = "grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-4";
+const metricLink = "grid min-w-0 rounded-2xl transition-shadow hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]";
+const platformColors = { shopee: "#b28d60", tiktokshop: "#6b92b2", tokopedia: "#7e829f", manual: "#476796" };
+const otherPlatformColors = ["#535f7b", "#9b796d", "#7b8c9d"];
+
+const chart = {
+    toolbar: { show: false },
+    animations: { enabled: false },
+    foreColor: "#78869a",
 };
 
+function trendOptions(points, color, axisFormatter, tooltipFormatter) {
+    return {
+        chart: { ...chart, zoom: { enabled: false } },
+        colors: [color],
+        dataLabels: { enabled: false },
+        stroke: { curve: "straight", width: 2.5 },
+        fill: { type: "gradient", gradient: { opacityFrom: 0.24, opacityTo: 0.04 } },
+        markers: { size: points.length <= 7 ? 3 : 0 },
+        grid: { borderColor: "rgba(148,163,184,.24)", strokeDashArray: 4 },
+        xaxis: {
+            categories: points.map(({ date }) => date),
+            labels: { rotate: 0, trim: false, offsetY: 4 },
+            axisBorder: { show: false },
+            axisTicks: { show: false },
+        },
+        yaxis: { labels: { formatter: axisFormatter } },
+        tooltip: { y: { formatter: tooltipFormatter } },
+    };
+}
+
+function ChartPanel({ title, description, className = "", children }) {
+    return (
+        <section aria-label={title} className={`${panel} ${className}`}>
+            <div className="px-4 pt-4 sm:px-5">
+                <h3 className="text-sm font-bold text-[#304674] dark:text-[#c6d6ed]">{title}</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+            </div>
+            {children}
+        </section>
+    );
+}
+
+function EmptyChart({ children }) {
+    return <p className="px-4 py-8 text-sm text-slate-500 dark:text-slate-400 sm:px-5">{children}</p>;
+}
+
+function StoreStatus({ count: total, active, copy, countFormatter }) {
+    if (!total) return copy.noStores;
+
+    const disconnected = total - active;
+    return (
+        <span className="inline-flex items-start gap-1.5">
+            <span aria-hidden="true" className={`mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full ${disconnected > 0 ? "bg-amber-600 dark:bg-amber-400" : "bg-emerald-600 dark:bg-emerald-400"}`} />
+            {disconnected > 0 ? copy.disconnected(countFormatter.format(disconnected), disconnected) : copy.connected}
+        </span>
+    );
+}
+
 export default function Dashboard() {
+    const { locale, text: { dashboard: copy, nav } } = useLanguage();
+    const { rupiah, compactRupiah, count, compactNumber, shortDate } = useMemo(() => {
+        const money = { style: "currency", currency: "IDR" };
+        return {
+            rupiah: new Intl.NumberFormat(locale, { ...money, maximumFractionDigits: 0 }),
+            compactRupiah: new Intl.NumberFormat(locale, { ...money, notation: "compact", maximumFractionDigits: 1 }),
+            count: new Intl.NumberFormat(locale),
+            compactNumber: new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }),
+            shortDate: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }),
+        };
+    }, [locale]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [days, setDays] = useState(7);
-    const [isDaysDropdownOpen, setIsDaysDropdownOpen] = useState(false);
-    const daysDropdownRef = useRef(null);
+    const [stats, setStats] = useState(null);
     const tour = useOnboarding("dashboard", DASHBOARD_TOUR_STEPS.length);
+    const tourSteps = useMemo(() => DASHBOARD_TOUR_STEPS.map((step, index) => ({ ...step, ...copy.tour[index] })), [copy.tour]);
+    const periodOptions = periods.map((value) => ({ value, label: copy.lastDays(value) }));
 
     useEffect(() => {
-        function handleClickOutside(event) {
-            if (daysDropdownRef.current && !daysDropdownRef.current.contains(event.target)) {
-                setIsDaysDropdownOpen(false);
-            }
-        }
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
-    const [stats, setStats] = useState({
-        perlu_dikirim_count: 0,
-        gmv_today: 0,
-        profit_today: 0,
-        order_trend: [],
-        profit_trend: [],
-        platform_distribution: [],
-        store_count: 0,
-        active_store_count: 0,
-    });
+        if (loadError) toast.error(copy.loadError, { id: "dashboard-load-error" });
+    }, [loadError, copy.loadError]);
 
     useEffect(() => {
         let isMounted = true;
 
         const fetchDashboardData = async (silent = false) => {
             try {
-                if (!silent) setLoading(true);
+                if (!silent) {
+                    setLoading(true);
+                    setLoadError(false);
+                }
                 const response = await axios.get(`/dashboard/stats?days=${days}`);
                 if (isMounted) {
-                    setStats(response.data);
+                    setStats({ ...response.data, loadedDays: days });
                 }
             } catch (error) {
                 console.error("Failed to fetch dashboard stats", error);
-                if (error?.response?.status !== 401 && !silent) {
-                    toast.error("Gagal memuat data dashboard");
+                if (isMounted && error?.response?.status !== 401 && !silent) {
+                    setLoadError(true);
                 }
             } finally {
                 if (!silent && isMounted) setLoading(false);
@@ -107,265 +150,107 @@ export default function Dashboard() {
         };
     }, [days]);
 
-    if (loading) {
-        return (
-            <AppLayout>
-                <div className="w-full space-y-6 pb-20 animate-pulse">
-                    {/* Header Skeleton */}
-                    <div className="h-8 bg-slate-200 dark:bg-slate-700 rounded w-48 mb-6"></div>
-                    
-                    {/* Metrics Skeleton */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {[1, 2, 3, 4].map(i => (
-                            <div key={i} className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-gray-100 dark:border-slate-700 h-32">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-24"></div>
-                                    <div className="w-10 h-10 bg-slate-200 dark:bg-slate-700 rounded-lg"></div>
-                                </div>
-                                <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-32"></div>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Table Skeleton */}
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 h-64 p-6">
-                        <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-40 mb-6"></div>
-                        <div className="space-y-4">
-                            {[1, 2, 3].map(i => (
-                                <div key={i} className="h-10 bg-slate-200 dark:bg-slate-700 rounded w-full"></div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </AppLayout>
-        );
-    }
+    const storeCount = stats?.store_count ?? 0;
+    const activeStores = stats?.active_store_count ?? 0;
+    const selectedDays = stats?.loadedDays ?? days;
+    const localizedPoint = (point) => ({
+        ...point,
+        date: point.date_iso ? shortDate.format(new Date(point.date_iso)) : point.date,
+    });
+    const profitTrend = (stats?.profit_trend ?? []).map(localizedPoint);
+    const orderTrend = (stats?.order_trend ?? []).map(localizedPoint);
+    const orderQuantity = (value) => copy.orderCount(count.format(value), value);
+    const distribution = stats?.platform_distribution ?? [];
+    const distributionOptions = {
+        chart,
+        labels: distribution.map(({ name }) => name.toLowerCase() === "tiktokshop" ? "TikTok Shop" : name),
+        colors: distribution.map(({ name }, index) => platformColors[name.toLowerCase()] ?? otherPlatformColors[index % otherPlatformColors.length]),
+        stroke: { show: false },
+        dataLabels: { enabled: false },
+        plotOptions: { pie: { donut: { size: "73%" } } },
+        tooltip: { y: { formatter: orderQuantity } },
+        legend: { position: "bottom", fontSize: "11px", itemMargin: { horizontal: 8, vertical: 4 } },
+    };
 
     return (
         <AppLayout>
-            <div className="w-full space-y-8 pb-20">
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-800 dark:text-white tracking-tight flex items-center gap-2">
-                            <LayoutDashboard className="w-6 h-6 text-[#304674] dark:text-blue-500" />
-                            Dashboard
-                        </h1>
-                        <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                            Ringkasan akumulasi aktivitas bisnismu.
-                        </p>
+            <div className={pageSpacing}>
+                <header>
+                    <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">{nav.dashboard}</h1>
+                </header>
+
+                {loading && !stats ? (
+                    <div id="tour-metrics" role="status" className={metricGrid}>
+                        <span className="sr-only">{copy.loading}</span>
+                        {[1, 2, 3, 4].map((item) => (
+                            <div key={item} aria-hidden="true" className="h-24 animate-pulse rounded-2xl border border-[#d5e0eb] bg-[#eff4f8] dark:border-[#344b63] dark:bg-[#263649]" />
+                        ))}
                     </div>
-                    
-                    {/* Dropdown dipindahkan ke bawah */}
-                </div>
-
-                {/* Metrics */}
-                <div id="tour-metrics" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <a href="#/orders" target="_blank" rel="noopener noreferrer" className="block bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 group hover:shadow-md transition-all cursor-pointer">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-1">Pesanan Perlu Dikirim</p>
-                                <h3 className="text-2xl font-bold text-gray-800 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                                    {stats.perlu_dikirim_count.toLocaleString("id-ID")}
-                                </h3>
-                            </div>
-                            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500 group-hover:scale-110 transition-transform">
-                                <ShoppingCart className="w-6 h-6" />
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="#/orders" target="_blank" rel="noopener noreferrer" className="block bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 group hover:shadow-md transition-all cursor-pointer">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-1">GMV Hari Ini</p>
-                                <h3 className="text-2xl font-bold text-gray-800 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
-                                    {formatRupiah(stats.gmv_today)}
-                                </h3>
-                            </div>
-                            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center text-rose-500 group-hover:scale-110 transition-transform">
-                                <Wallet className="w-6 h-6" />
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="#/profit-tracker" target="_blank" rel="noopener noreferrer" className="block bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 group hover:shadow-md transition-all cursor-pointer">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-1">Profit Hari Ini</p>
-                                <h3 className={`text-2xl font-bold transition-colors ${Number(stats.profit_today || 0) < 0 ? 'text-red-600 group-hover:text-red-700 dark:text-red-400 dark:group-hover:text-red-300' : 'text-gray-800 group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400'}`}>
-                                    {formatRupiah(stats.profit_today)}
-                                </h3>
-                            </div>
-                            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
-                                <TrendingUp className="w-6 h-6" />
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="#/stores" target="_blank" rel="noopener noreferrer" className="block bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 group hover:shadow-md transition-all cursor-pointer">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-1">Status Toko</p>
-                                <h3 className={`mt-2 font-bold ${stats.store_count === 0 ? 'max-w-[190px] text-sm leading-snug text-[#304674] dark:text-blue-300' : stats.active_store_count < stats.store_count ? 'text-base text-amber-700 dark:text-amber-300' : 'text-lg text-gray-800 dark:text-white'}`}>
-                                    {stats.store_count === 0
-                                        ? 'Kamu belum menautkan toko, tautkan sekarang!'
-                                        : stats.active_store_count < stats.store_count
-                                            ? `${stats.store_count - stats.active_store_count} toko perlu otorisasi ulang`
-                                            : 'Terkoneksi dengan baik'}
-                                </h3>
-                            </div>
-                            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform">
-                                <Store className="w-6 h-6" />
-                            </div>
-                        </div>
-                    </a>
-                </div>
-
-                {/* Filter Waktu */}
-                <div className="flex justify-start lg:justify-end mt-2 mb-2">
-                    <div className="relative w-full sm:w-[190px]" ref={daysDropdownRef}>
-                        <button
-                            type="button"
-                            onClick={() => setIsDaysDropdownOpen(!isDaysDropdownOpen)}
-                            className="flex items-center justify-between w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 py-2 pl-3.5 pr-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm text-sm transition-all hover:border-gray-300 dark:hover:border-slate-600 cursor-pointer"
-                        >
-                            <div className="flex items-center gap-2">
-                                <Calendar className="w-4 h-4 text-gray-400 dark:text-slate-500" />
-                                <span className="truncate pr-2 font-medium">
-                                    {days === 7 ? '7 Hari Terakhir' : days === 14 ? '14 Hari Terakhir' : '30 Hari Terakhir'}
-                                </span>
-                            </div>
-                            <ChevronDown
-                                className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 flex-shrink-0 ${isDaysDropdownOpen ? "rotate-180" : ""}`}
+                ) : (
+                    <section id="tour-metrics" aria-label={copy.summary} className={metricGrid}>
+                        <a href="/orders" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                            <DashboardMetricCard label={copy.toShip} value={stats ? count.format(stats.perlu_dikirim_count) : "—"} icon={ShoppingCart} tone="blue" compact />
+                        </a>
+                        <a href="/orders" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                            <DashboardMetricCard label={copy.gmv} value={stats ? rupiah.format(stats.gmv_today) : "—"} icon={Wallet} tone="slate" compact />
+                        </a>
+                        <a href="/profit-tracker" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                            <DashboardMetricCard label={copy.profit} value={stats ? rupiah.format(stats.profit_today) : "—"} icon={TrendingUp} tone="navy" compact />
+                        </a>
+                        <a href="/stores" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                            <DashboardMetricCard
+                                label={copy.stores}
+                                value={stats ? count.format(activeStores) + " / " + count.format(storeCount) : "—"}
+                                detail={stats && <StoreStatus count={storeCount} active={activeStores} copy={copy} countFormatter={count} />}
+                                icon={Store}
+                                tone="sand"
+                                compact
                             />
-                        </button>
+                        </a>
+                    </section>
+                )}
 
-                        <AnimatePresence>
-                            {isDaysDropdownOpen && (
-                                <motion.div
-                                    initial={{ opacity: 0, y: -10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -10 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="absolute z-10 w-full mt-1 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-gray-100 dark:border-slate-700 py-1 overflow-hidden"
-                                >
-                                    {[7, 14, 30].map(val => (
-                                        <button
-                                            key={val}
-                                            onClick={() => {
-                                                setDays(val);
-                                                setIsDaysDropdownOpen(false);
-                                            }}
-                                            className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                                                days === val 
-                                                ? 'bg-blue-50 text-blue-600 dark:bg-slate-700 dark:text-blue-400 font-semibold' 
-                                                : 'text-gray-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            {val} Hari Terakhir
-                                        </button>
-                                    ))}
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
-                </div>
-
-                {/* Charts Section */}
-                <div id="tour-chart" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Profit Trend (Area Chart) */}
-                    <div className="col-span-1 lg:col-span-2 bg-white dark:bg-slate-800 rounded-3xl shadow-sm p-6 border border-gray-100 dark:border-slate-700 relative z-0">
-                        <div className="mb-4">
-                            <h3 className="text-gray-800 dark:text-white font-bold text-lg">Pertumbuhan Profit Bersih</h3>
-                            <p className="text-gray-500 dark:text-slate-400 text-sm">Profit harian dari escrow dikurangi HPP dan pengeluaran iklan dalam {days} hari terakhir.</p>
-                        </div>
-                        <div className="h-72 mt-4">
-                            <ReactApexChart 
-                                type="area"
-                                height="100%"
-                                series={[{ name: 'Profit Bersih', data: stats.profit_trend?.map(item => item.profit_amount) || [] }]}
-                                options={{
-                                    chart: { toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                                    dataLabels: { enabled: false },
-                                    stroke: { curve: 'smooth', width: 3, colors: ['#3b82f6'] },
-                                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100], colorStops: [{ offset: 0, color: '#3b82f6', opacity: 0.4 }, { offset: 100, color: '#3b82f6', opacity: 0.05 }] } },
-                                    xaxis: { 
-                                        categories: stats.profit_trend?.map(item => item.date) || [], 
-                                        labels: { style: { colors: '#94a3b8' } },
-                                        axisBorder: { show: false },
-                                        axisTicks: { show: false },
-                                        tooltip: { enabled: false }
-                                    },
-                                    yaxis: { labels: { style: { colors: '#94a3b8' }, formatter: (value) => formatRupiah(value) } },
-                                    grid: { borderColor: '#e2e8f0', strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: true } } },
-                                    tooltip: { theme: 'light', y: { formatter: (value) => formatRupiah(value) } },
-                                }}
-                            />
-                        </div>
+                <section aria-labelledby="dashboard-trends-title" className="space-y-3 sm:space-y-4">
+                    <div className={`${panel} flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:px-5 sm:py-3.5`}>
+                        <h2 id="dashboard-trends-title" className="text-sm font-bold text-[#304674] dark:text-[#c6d6ed]">{copy.trends}</h2>
+                        <FinesheetSelect
+                            value={days}
+                            onChange={setDays}
+                            options={periodOptions}
+                            icon={CalendarDays}
+                            ariaLabel={copy.period}
+                            compact
+                            showOptionIcons={false}
+                            className="w-full sm:w-48"
+                            menuMinWidth={192}
+                        />
                     </div>
 
-                    {/* Platform Distribution (Donut Chart) */}
-                    <div className="col-span-1 bg-white dark:bg-slate-800 rounded-3xl shadow-sm p-6 border border-gray-100 dark:border-slate-700 flex flex-col items-center justify-center relative z-0">
-                        <div className="w-full text-left mb-4">
-                            <h3 className="text-gray-800 dark:text-white font-bold text-lg">Distribusi Platform</h3>
-                            <p className="text-gray-500 dark:text-slate-400 text-sm">Persentase jumlah pesanan per platform.</p>
-                        </div>
-                        <div className="flex-1 flex flex-col items-center justify-center w-full mt-4 h-64">
-                            <ReactApexChart 
-                                type="donut"
-                                width="100%"
-                                height="250"
-                                series={stats.platform_distribution?.map(item => item.value) || []}
-                                options={{
-                                    chart: { fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                                    labels: stats.platform_distribution?.map(item => item.name) || [],
-                                    colors: stats.platform_distribution?.map(item => item.name.toLowerCase() === 'shopee' ? '#ea580c' : '#059669') || ['#ea580c', '#059669'], // orange-600 and emerald-600
-                                    stroke: { show: false },
-                                    dataLabels: { enabled: false },
-                                    plotOptions: { donut: { size: '75%' } },
-                                    tooltip: { theme: 'light', y: { formatter: (val) => `${val} pesanan` } },
-                                    legend: { position: 'bottom', labels: { colors: '#94a3b8' } }
-                                }}
-                            />
-                        </div>
+                    {loading && <p className="text-xs text-slate-500 dark:text-slate-400" role="status">{copy.loadingTrends}</p>}
+                    <div id="tour-chart" aria-busy={loading} className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+                        <ChartPanel title={copy.profitTitle} description={copy.profitDescription(selectedDays)}>
+                            {profitTrend.length > 0 ? (
+                                <DashboardChart type="area" options={trendOptions(profitTrend, "#5f83a8", compactRupiah.format, rupiah.format)} series={[{ name: copy.netProfit, data: profitTrend.map((item) => item.profit_amount) }]} />
+                            ) : !loading && <EmptyChart>{copy.emptyProfit}</EmptyChart>}
+                        </ChartPanel>
+                        <ChartPanel title={copy.platforms} description={copy.platformDescription}>
+                            {distribution.length > 0 ? (
+                                <div className="min-w-0 px-3 pb-2 pt-2 sm:px-4">
+                                    <ReactApexChart type="donut" height={240} options={distributionOptions} series={distribution.map(({ value }) => value)} />
+                                </div>
+                            ) : !loading && <EmptyChart>{copy.emptyPlatforms}</EmptyChart>}
+                        </ChartPanel>
+                        <ChartPanel title={copy.orderTrend} description={copy.orderDescription} className="xl:col-span-2">
+                            {orderTrend.length > 0 ? (
+                                <DashboardChart type="area" options={trendOptions(orderTrend, "#b28d60", (value) => compactNumber.format(value), orderQuantity)} series={[{ name: copy.orderTotal, data: orderTrend.map((item) => item["Total Pesanan"]) }]} />
+                            ) : !loading && <EmptyChart>{copy.emptyOrders}</EmptyChart>}
+                        </ChartPanel>
                     </div>
-
-                    {/* Order Trend (Area Chart) */}
-                    <div className="col-span-1 lg:col-span-3 bg-white dark:bg-slate-800 rounded-3xl shadow-sm p-6 border border-gray-100 dark:border-slate-700 relative z-0">
-                        <div className="mb-4">
-                            <h3 className="text-gray-800 dark:text-white font-bold text-lg">Tren Pesanan Masuk</h3>
-                            <p className="text-gray-500 dark:text-slate-400 text-sm">Total pesanan harian berdasarkan waktu pesanan dibuat.</p>
-                        </div>
-                        <div className="h-72 mt-4">
-                            <ReactApexChart 
-                                type="area"
-                                height="100%"
-                                series={[{ name: 'Total Pesanan', data: stats.order_trend?.map(item => item['Total Pesanan']) || [] }]}
-                                options={{
-                                    chart: { toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-                                    dataLabels: { enabled: false },
-                                    stroke: { curve: 'straight', width: 3, colors: ['#10b981'] },
-                                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 90, 100], colorStops: [{ offset: 0, color: '#10b981', opacity: 0.4 }, { offset: 100, color: '#10b981', opacity: 0.05 }] } },
-                                    xaxis: { 
-                                        categories: stats.order_trend?.map(item => item.date) || [], 
-                                        labels: { style: { colors: '#94a3b8' } },
-                                        axisBorder: { show: false },
-                                        axisTicks: { show: false },
-                                        tooltip: { enabled: false }
-                                    },
-                                    yaxis: { labels: { style: { colors: '#94a3b8' }, formatter: (value) => Math.round(value) } },
-                                    grid: { borderColor: '#e2e8f0', strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: true } } },
-                                    tooltip: { theme: 'light', y: { formatter: (value) => `${value} pesanan` } },
-                                }}
-                            />
-                        </div>
-                    </div>
-                </div>
+                </section>
             </div>
 
             <OnboardingTour
-                steps={DASHBOARD_TOUR_STEPS}
+                steps={tourSteps}
                 isOpen={tour.isOpen}
                 currentStep={tour.currentStep}
                 onNext={tour.next}

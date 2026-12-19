@@ -119,15 +119,11 @@ export default function TiktokAdsIntegration() {
                 </p>
             </PolicySection>
 
-            <PolicySection title="Pengelola integrasi">
+            <PolicySection title="Informasi integrasi">
                 <dl className="grid gap-4 rounded-lg border border-slate-200 bg-white p-5 sm:grid-cols-2">
                     <div>
                         <dt className="text-xs font-bold text-slate-500">Produk</dt>
                         <dd className="mt-1 font-semibold text-slate-950">{PUBLIC_SITE.name}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs font-bold text-slate-500">Pengelola</dt>
-                        <dd className="mt-1 font-semibold text-slate-950">{PUBLIC_SITE.operatorName}</dd>
                     </div>
                     <div>
                         <dt className="text-xs font-bold text-slate-500">Negara operasi</dt>

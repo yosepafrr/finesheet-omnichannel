@@ -1,7 +1,6 @@
 export const PUBLIC_SITE = {
     name: "Finesheet",
     legalName: "Finesheet",
-    operatorName: "Yosep Adriana Fauzi R",
     email: "developer@finesheet.id",
     country: "Indonesia",
     website: "https://finesheet.id",
@@ -17,13 +16,6 @@ export const PUBLIC_ROUTES = [
     "/forgot-password",
     "/reset-password",
     "/register",
-    "/meet-the-creators",
-    "/privacy-policy",
-    "/terms-of-service",
-    "/tiktok-ads-integration",
-];
-
-export const PUBLIC_DOCUMENT_ROUTES = [
     "/privacy-policy",
     "/terms-of-service",
     "/tiktok-ads-integration",

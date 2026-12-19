@@ -5,7 +5,7 @@ test.use({ storageState: 'playwright/.auth/userA.json' });
 test.describe('Period & Rekapitulasi', () => {
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/#/payable');
+    await page.goto('/payable');
     await page.waitForTimeout(1000); // Wait for initial loads
   });
 
