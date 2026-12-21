@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Exceptions\MarketplaceListingUnavailable;
 use App\Models\Store;
 use App\Services\ShopeeService;
 use App\Services\TiktokService;
@@ -27,11 +28,13 @@ class MarketplaceStockUpdateTest extends TestCase
     public function test_shopee_stock_update_sends_the_model_and_stock(): void
     {
         Http::fake([
+            '*get_item_base_info*' => Http::response(['response' => ['item_list' => [['item_status' => 'NORMAL']]]]),
             '*get_model_list*' => Http::response([
                 'error' => '',
                 'response' => [
                     'model' => [[
                         'model_id' => 789,
+                        'model_status' => 'MODEL_NORMAL',
                         'stock_info_v2' => [
                             'seller_stock' => [
                                 ['location_id' => 'IDZ', 'stock' => 6],
@@ -79,6 +82,7 @@ class MarketplaceStockUpdateTest extends TestCase
     public function test_shopee_stock_update_throws_when_api_reports_a_failure(): void
     {
         Http::fake([
+            '*get_item_base_info*' => Http::response(['response' => ['item_list' => [['item_status' => 'NORMAL']]]]),
             '*get_model_list*' => Http::response([
                 'error' => '',
                 'response' => [
@@ -121,6 +125,7 @@ class MarketplaceStockUpdateTest extends TestCase
             '*products/PRODUCT-1*' => Http::response([
                 'code' => 0,
                 'data' => [
+                    'status' => 'ACTIVATE',
                     'skus' => [[
                         'id' => 'SKU-1',
                         'inventory' => [
@@ -155,6 +160,33 @@ class MarketplaceStockUpdateTest extends TestCase
         });
     }
 
+    public function test_tiktok_does_not_post_inventory_when_detail_reports_a_deactivated_listing(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            '*products/PRODUCT-1*' => Http::response([
+                'code' => 0,
+                'data' => ['status' => 'SELLER_DEACTIVATED'],
+            ]),
+        ]);
+
+        $service = new class extends TiktokService
+        {
+            public function ensureValidToken(Store $store)
+            {
+                return 'access-token';
+            }
+        };
+
+        $this->expectException(MarketplaceListingUnavailable::class);
+        try {
+            $service->updateInventory(new Store(['shopee_shop_id' => 'SHOP-CIPHER']), 'PRODUCT-1', 'SKU-1', 17);
+        } finally {
+            Http::assertSentCount(1);
+            Http::assertNotSent(fn (Request $request) => $request->method() === 'POST');
+        }
+    }
+
     public function test_tiktok_stock_update_throws_when_api_reports_an_error(): void
     {
         Http::fake([
@@ -165,6 +197,7 @@ class MarketplaceStockUpdateTest extends TestCase
             '*products/PRODUCT-1*' => Http::response([
                 'code' => 0,
                 'data' => [
+                    'status' => 'ACTIVATE',
                     'skus' => [[
                         'id' => 'SKU-1',
                         'inventory' => [],

@@ -6,6 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class VariantProduct extends Model
 {
+    public function isAvailableForStockSync(): bool
+    {
+        return self::allowsStockSync($this->status);
+    }
+
+    public static function allowsStockSync(?string $status): bool
+    {
+        return in_array(strtoupper(trim((string) $status)), ['', 'NORMAL', 'MODEL_NORMAL'], true);
+    }
+
     protected $fillable = [
         'product_id',
         'model_id',

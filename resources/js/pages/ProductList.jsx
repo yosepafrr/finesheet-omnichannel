@@ -14,7 +14,7 @@ import HppEditor from "../components/HppEditor";
 import MasterProductPanel from "../components/MasterProductPanel";
 import SupplierAssignmentModal from "../components/SupplierAssignmentModal";
 import ManageSuppliersModal from "../../views/components/react/ManageSuppliersModal";
-import MarketplaceConversionModal from "../components/MarketplaceConversionModal";
+import MarketplaceConversionModal, { marketplaceMasterEntries } from "../components/MarketplaceConversionModal";
 import OnboardingTour from "@/components/OnboardingTour";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { useOnboarding } from "@/hooks/useOnboarding";
@@ -75,13 +75,26 @@ function StockBadge({ stock }) {
     );
 }
 
-function marketplaceMasterEntries(product) {
-    const entries = product?.variants?.length ? product.variants : [product];
+const listingStatusOptions = [
+    { value: "all", label: "Semua" },
+    { value: "active", label: "Aktif / Live" },
+    { value: "review", label: "Sedang ditinjau" },
+    { value: "action_required", label: "Perlu tindakan" },
+    { value: "inactive", label: "Nonaktif" },
+    { value: "draft", label: "Draf" },
+    { value: "deleted", label: "Dihapus" },
+    { value: "unknown", label: "Status belum diketahui" },
+];
 
-    return entries.filter((entry) => {
-        const sku = String(entry.model_sku ?? entry.product_sku ?? "").trim();
-        return sku !== "" && sku !== "0";
-    });
+function ListingStatus({ status }) {
+    const label = listingStatusOptions.find((option) => option.value === status)?.label ?? "Status belum diketahui";
+    const tone = status === "active"
+        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-200"
+        : status === "action_required"
+            ? "bg-amber-50 text-amber-800 dark:bg-amber-900/25 dark:text-amber-200"
+            : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200";
+
+    return <span className={`mt-1 inline-block rounded-sm px-1.5 py-0.5 text-xs font-medium ${tone}`}>{label}</span>;
 }
 
 function marketplaceConversionState(product) {
@@ -112,11 +125,13 @@ function MarketplaceMasterAction({ product, onConvert, fullWidth = false }) {
     }
 
     if (state === "unavailable") {
+        if (product.listing_status !== "active") return null;
+
         return (
             <span
                 className={`inline-flex items-center text-xs font-medium text-slate-500 dark:text-slate-400 ${fullWidth ? "w-full" : ""}`}
             >
-                SKU kosong
+                SKU aktif tidak tersedia
             </span>
         );
     }
@@ -194,6 +209,7 @@ export default function ProductList() {
     const [convertingMarketplace, setConvertingMarketplace] = useState(false);
 
     const [selectedStore, setSelectedStore] = useState("");
+    const [listingStatus, setListingStatus] = useState("active");
     const abortControllerRef = useRef(null);
     const fetchRequestIdRef = useRef(0);
 
@@ -208,7 +224,7 @@ export default function ProductList() {
         setPageByStore({});
         setMarketplaceSelectionMode(false);
         setSelectedMarketplaceProductIds([]);
-    }, [debouncedSearch, selectedStore]);
+    }, [debouncedSearch, selectedStore, listingStatus]);
 
     const handleSync = async () => {
         if (!canSyncProducts) return;
@@ -273,6 +289,7 @@ export default function ProductList() {
                 params: {
                     search: debouncedSearch || undefined,
                     store_id: selectedStore || undefined,
+                    listing_status: listingStatus,
                     pages: JSON.stringify(pageByStore),
                     limits: JSON.stringify(limitByStore),
                 },
@@ -301,7 +318,7 @@ export default function ProductList() {
                 setLoading(false);
             }
         }
-    }, [debouncedSearch, selectedStore, pageByStore, limitByStore]);
+    }, [debouncedSearch, selectedStore, listingStatus, pageByStore, limitByStore]);
 
     const loadManagedSuppliers = useCallback(async () => {
         try {
@@ -513,6 +530,27 @@ export default function ProductList() {
                         />
                     ) : (
                         <>
+                            <div role="group" aria-label="Filter status listing marketplace" className="flex flex-wrap gap-1.5">
+                                {listingStatusOptions.map(({ value, label }) => {
+                                    const selected = listingStatus === value;
+                                    const count = data?.listing_status_counts?.[value];
+
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => setListingStatus(value)}
+                                            className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#304674]/35 ${selected ? "border-[#d5e0eb] bg-[#e1eaf3] text-[#304674] dark:border-[#344b63] dark:bg-[#2c3f54] dark:text-[#dbeaf8]" : "border-transparent text-[#38465f] hover:bg-[#f3f4f8] dark:text-slate-300 dark:hover:bg-[#343d50]"}`}
+                                        >
+                                            {label}
+                                            <span className="rounded-md bg-[#f3f4f8] px-1.5 py-0.5 text-[10px] tabular-nums dark:bg-[#2b3243]">
+                                                {count == null ? "—" : count.toLocaleString("id-ID")}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                             {supplierNotice && (
                                 <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
                                     <span>{supplierNotice}</span>
@@ -910,6 +948,7 @@ export default function ProductList() {
                                                                                                     {product.product_name ||
                                                                                                         "Unknown"}
                                                                                                 </p>
+                                                                                                <ListingStatus status={product.listing_status} />
                                                                                                 <p className="text-xs text-gray-400 dark:text-slate-500 font-mono mt-1">
                                                                                                     Product
                                                                                                     SKU:{" "}
@@ -1335,6 +1374,7 @@ export default function ProductList() {
                                                                                                 product.product_name
                                                                                             }
                                                                                         </h3>
+                                                                                        <ListingStatus status={product.listing_status} />
                                                                                         <p className="text-xs text-gray-400 dark:text-slate-500 font-mono mt-1">
                                                                                             {product.product_sku ||
                                                                                                 "No SKU"}

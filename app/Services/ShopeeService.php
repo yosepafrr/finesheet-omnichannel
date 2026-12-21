@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\MarketplaceListingUnavailable;
 use App\Models\Store;
+use App\Models\VariantProduct;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\Response;
@@ -510,9 +512,15 @@ class ShopeeService
                 throw new RuntimeException('Gagal mengambil daftar produk Shopee'.($message ? ": {$message}" : '.'));
             }
 
-            $pageItems = data_get($result, 'response.item', []);
-            $items = array_merge($items, is_array($pageItems) ? $pageItems : []);
-            $hasNextPage = (bool) data_get($result, 'response.has_next_page', false);
+            $pageItems = data_get($result, 'response.item');
+            $hasNextPage = data_get($result, 'response.has_next_page');
+            if (
+                ! is_array($pageItems) || ! is_bool($hasNextPage)
+                || collect($pageItems)->contains(fn ($item) => empty($item['item_id']))
+            ) {
+                throw new RuntimeException('Daftar produk Shopee tidak lengkap.');
+            }
+            $items = array_merge($items, $pageItems);
 
             Log::info('Shopee - Item List Page', [
                 'store_id' => $store->id,
@@ -522,17 +530,17 @@ class ShopeeService
             ]);
 
             if (! $hasNextPage) {
-                break;
+                return $items;
             }
 
             $nextOffset = (int) data_get($result, 'response.next_offset', $offset + count($pageItems));
             if ($nextOffset <= $offset) {
-                break;
+                throw new RuntimeException('Offset daftar produk Shopee tidak bergerak.');
             }
             $offset = $nextOffset;
         }
 
-        return $items;
+        throw new RuntimeException('Daftar produk Shopee melebihi batas halaman sinkronisasi.');
     }
 
     public function getBoostedList(Store $store): array
@@ -862,7 +870,15 @@ class ShopeeService
     {
         $shopId = $store->shopee_shop_id;
         $accessToken = $this->ensureValidToken($store);
-        $sellerStock = $this->resolveSellerStock($store, $itemId, $modelId, $stock);
+        $item = $this->getItemBaseInfo($store, [$itemId])[0] ?? [];
+        $status = strtoupper(trim((string) ($item['item_status'] ?? '')));
+        if ($status === '') {
+            throw new RuntimeException('Status terbaru listing Shopee belum dapat dipastikan.');
+        }
+        if ($status !== 'NORMAL') {
+            throw new MarketplaceListingUnavailable($status);
+        }
+        $sellerStock = $this->resolveSellerStock($store, $itemId, $modelId, $stock, $item);
 
         $path = '/api/v2/product/update_stock';
         $timestamp = time();
@@ -951,23 +967,25 @@ class ShopeeService
         Store $store,
         string $itemId,
         string $modelId,
-        int $stock
+        int $stock,
+        array $item,
     ): array {
         $currentSellerStock = [];
 
         if ($modelId !== '' && $modelId !== '0') {
             $variantResponse = $this->getItemsVariant($store, [$itemId]);
-            $models = $variantResponse[$itemId]['model'] ?? [];
-
-            foreach ($models as $model) {
-                if ((string) ($model['model_id'] ?? '') === $modelId) {
-                    $currentSellerStock = data_get($model, 'stock_info_v2.seller_stock', []);
-                    break;
-                }
+            if (! isset($variantResponse[$itemId])) {
+                throw new RuntimeException('Varian terbaru listing Shopee belum dapat dipastikan.');
             }
+            $models = $variantResponse[$itemId]['model'] ?? [];
+            $model = collect($models)->first(fn ($model) => (string) ($model['model_id'] ?? '') === $modelId);
+            $status = $model['model_status'] ?? null;
+            if (! $model || ! VariantProduct::allowsStockSync($status)) {
+                throw new MarketplaceListingUnavailable($status ?? 'UNAVAILABLE', variant: true);
+            }
+            $currentSellerStock = data_get($model, 'stock_info_v2.seller_stock', []);
         } else {
-            $items = $this->getItemBaseInfo($store, [(int) $itemId]);
-            $currentSellerStock = data_get($items, '0.stock_info_v2.seller_stock', []);
+            $currentSellerStock = data_get($item, 'stock_info_v2.seller_stock', []);
         }
 
         return $this->allocateSellerStock(

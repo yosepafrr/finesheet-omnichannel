@@ -123,9 +123,11 @@ class MasterSkuSyncService
         $normalizedSku = mb_strtolower($sku);
         $variants = VariantProduct::query()
             ->whereRaw('LOWER(model_sku) = ?', [$normalizedSku])
-            ->whereHas('product.store', fn ($query) => $query->where('user_id', $userId))
+            ->whereHas('product', fn ($query) => $query->listingStatus('active')
+                ->whereHas('store', fn ($store) => $store->where('user_id', $userId)))
             ->with(['product.store'])
             ->get()
+            ->filter(fn (VariantProduct $variant) => $variant->isAvailableForStockSync())
             ->map(fn (VariantProduct $variant) => [
                 'sku' => trim($variant->model_sku),
                 'store_id' => $variant->product->store_id,
@@ -141,6 +143,7 @@ class MasterSkuSyncService
             ]);
 
         $products = Product::query()
+            ->listingStatus('active')
             ->whereRaw('LOWER(product_sku) = ?', [$normalizedSku])
             ->whereHas('store', fn ($query) => $query->where('user_id', $userId))
             ->whereDoesntHave('variantProducts')
@@ -167,9 +170,11 @@ class MasterSkuSyncService
     {
         $variants = VariantProduct::query()
             ->whereNotNull('model_sku')
-            ->whereHas('product.store', fn ($query) => $query->where('user_id', $userId))
+            ->whereHas('product', fn ($query) => $query->listingStatus('active')
+                ->whereHas('store', fn ($store) => $store->where('user_id', $userId)))
             ->with(['product.store'])
             ->get()
+            ->filter(fn (VariantProduct $variant) => $variant->isAvailableForStockSync())
             ->map(function (VariantProduct $variant) {
                 $sku = $this->normalizeSku($variant->model_sku);
                 if (! $sku || ! $variant->product?->store) {
@@ -193,6 +198,7 @@ class MasterSkuSyncService
             ->filter();
 
         $products = Product::query()
+            ->listingStatus('active')
             ->whereNotNull('product_sku')
             ->whereHas('store', fn ($query) => $query->where('user_id', $userId))
             ->whereDoesntHave('variantProducts')

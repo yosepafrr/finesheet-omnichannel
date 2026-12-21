@@ -3,11 +3,13 @@
 namespace App\Jobs;
 
 use App\Models\Store;
+use App\Services\MarketplaceCatalogStatus;
 use App\Services\TiktokService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 class SyncTiktokProductJob implements ShouldBeUnique, ShouldQueue
@@ -27,7 +29,7 @@ class SyncTiktokProductJob implements ShouldBeUnique, ShouldQueue
         return (string) ($this->storeId ?? 'all');
     }
 
-    public function handle(TiktokService $tiktok): void
+    public function handle(TiktokService $tiktok, MarketplaceCatalogStatus $catalogStatus): void
     {
         $stores = Store::query()
             ->where('platform', 'Tiktokshop')
@@ -36,35 +38,43 @@ class SyncTiktokProductJob implements ShouldBeUnique, ShouldQueue
 
         foreach ($stores as $store) {
             try {
+                $startedAt = now();
                 $pageToken = '';
                 $seenTokens = [];
-                $queued = 0;
+                $statuses = [];
 
                 do {
                     $response = $tiktok->getProductList($store, $pageToken);
 
-                    foreach ($response['data']['products'] ?? [] as $product) {
-                        if (! empty($product['id'])) {
-                            HandleTiktokProductWebhookJob::dispatch(
-                                $store->shopee_shop_id,
-                                $product['id']
-                            )->onQueue('products');
-                            $queued++;
+                    foreach ($response['data']['products'] as $product) {
+                        if (empty($product['id'])) {
+                            throw new RuntimeException('Daftar produk TikTok Shop tidak lengkap.');
                         }
+                        $statuses[(string) $product['id']] = isset($product['status'])
+                            ? strtoupper(trim($product['status'])) : null;
                     }
 
                     $nextPageToken = (string) ($response['data']['next_page_token'] ?? '');
-                    if ($nextPageToken === '' || isset($seenTokens[$nextPageToken])) {
+                    if ($nextPageToken === '') {
                         break;
+                    }
+                    if (isset($seenTokens[$nextPageToken])) {
+                        throw new RuntimeException('Token halaman produk TikTok Shop berulang.');
                     }
 
                     $seenTokens[$nextPageToken] = true;
                     $pageToken = $nextPageToken;
                 } while (true);
 
+                $catalogStatus->reconcile($store, $statuses, $startedAt);
+                foreach ($statuses as $productId => $status) {
+                    HandleTiktokProductWebhookJob::dispatch($store->shopee_shop_id, (string) $productId, $status)
+                        ->onQueue('products');
+                }
+
                 Log::info('TikTok product detail jobs queued', [
                     'store_id' => $store->id,
-                    'count' => $queued,
+                    'count' => count($statuses),
                 ]);
             } catch (Throwable $e) {
                 Log::error('TikTok product list sync failed', [

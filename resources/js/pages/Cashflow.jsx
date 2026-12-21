@@ -12,6 +12,7 @@ import {
     ChevronDown,
     ChevronUp,
     CircleDollarSign,
+    CircleHelp,
     Coins,
     CreditCard,
     Landmark,
@@ -26,6 +27,7 @@ import {
     WalletCards,
     X,
 } from "lucide-react";
+import { Tooltip } from "radix-ui";
 import AppLayout from "../../views/components/layouts/AppLayout";
 import DashboardChart from "@/components/ui/DashboardChart";
 import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
@@ -226,6 +228,44 @@ const financePanelSubtitle = "mt-1 text-xs text-slate-500 dark:text-slate-400";
 const financePanelHeader = "flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5";
 const balanceQuietButton = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[#d5e0eb] bg-[#eff4f8] px-2.5 py-1.5 text-left text-xs font-semibold text-[#304674] transition-colors hover:bg-[#e1eaf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] disabled:opacity-60 dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8] dark:hover:bg-[#2c3f54]";
 const balanceTotal = "mt-auto flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-slate-200/80 bg-[#eff4f8] px-4 py-3 text-sm text-[#304674] dark:border-slate-700 dark:bg-[#263649] dark:text-[#dbeaf8] sm:px-5";
+
+function NetWorthLabel() {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <span>
+            Kekayaan{" "}
+            <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle">
+                bersih
+                <Tooltip.Provider delayDuration={150}>
+                    <Tooltip.Root open={open} onOpenChange={setOpen}>
+                        <Tooltip.Trigger asChild>
+                            <button
+                                type="button"
+                                aria-label="Rumus kekayaan bersih"
+                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-white/90 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    setOpen(true);
+                                }}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Escape") setOpen(false);
+                                }}
+                            >
+                                <CircleHelp size={15} aria-hidden="true" />
+                            </button>
+                        </Tooltip.Trigger>
+                        <Tooltip.Portal>
+                            <Tooltip.Content sideOffset={6} collisionPadding={12} className="z-[700] max-w-[calc(100vw-2rem)] rounded-lg border border-[#d5e0eb] bg-white px-3 py-2 text-xs font-medium text-[#304674] shadow-lg dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8]">
+                                Kas + aset + piutang − utang
+                            </Tooltip.Content>
+                        </Tooltip.Portal>
+                    </Tooltip.Root>
+                </Tooltip.Provider>
+            </span>
+        </span>
+    );
+}
 const formatBalance = (value) => value == null ? "\u2014" : formatRp(value);
 
 function CashflowTransactionRow({ transaction, onEdit, onDelete }) {
@@ -358,6 +398,8 @@ export default function Cashflow({ view = "cashflow" }) {
     const [editing, setEditing] = useState(null);
     const [saving, setSaving] = useState(false);
     const [integratingEscrow, setIntegratingEscrow] = useState(false);
+    const [savingInventoryInclusion, setSavingInventoryInclusion] = useState(false);
+    const latestDataRequest = useRef(0);
     const [accountForm, setAccountForm] = useState(emptyAccount);
     const [obligationForm, setObligationForm] = useState(emptyObligation);
     const [transactionForm, setTransactionForm] = useState(emptyTransaction);
@@ -370,6 +412,7 @@ export default function Cashflow({ view = "cashflow" }) {
     const transferAccounts = (data?.accounts || []).filter((account) => account.category === "cash" && !account.source_type);
 
     const loadData = useCallback(async (silent = false, refreshIntegrations = false, background = false) => {
+        const requestId = ++latestDataRequest.current;
         if (!background) silent ? setRefreshing(true) : setLoading(true);
         try {
             const response = await axios.get("/api/cashflow", {
@@ -379,6 +422,7 @@ export default function Cashflow({ view = "cashflow" }) {
                     ...(refreshIntegrations ? { refresh_integrations: 1 } : {}),
                 },
             });
+            if (requestId !== latestDataRequest.current) return;
             setData(response.data.data);
             if (refreshIntegrations && response.data.data?.accounts?.some((account) => account.integration_refresh_failed)) {
                 toast.error("Saldo escrow belum dapat diperbarui. Snapshot terakhir tetap ditampilkan.");
@@ -653,6 +697,20 @@ export default function Cashflow({ view = "cashflow" }) {
         }
     };
 
+    const updateInventoryInclusion = async () => {
+        setSavingInventoryInclusion(true);
+        try {
+            await axios.put("/api/cashflow/inventory-inclusion", {
+                included: !data.summary.inventory_included,
+            });
+            await loadData(true);
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Gagal menyimpan pengaturan persediaan");
+        } finally {
+            setSavingInventoryInclusion(false);
+        }
+    };
+
     if (loading && !data) {
         return (
             <AppLayout>
@@ -706,7 +764,7 @@ export default function Cashflow({ view = "cashflow" }) {
                             <DashboardMetricCard label="Posisi kas" value={formatBalance(data?.summary?.cash_position)} detail={data ? cashAccounts.length.toLocaleString("id-ID") + " akun aktif" : null} icon={WalletCards} tone="blue" compact />
                             <DashboardMetricCard label="Aset" value={formatBalance(data?.summary?.assets)} detail={data ? assetAccounts.length.toLocaleString("id-ID") + " portofolio" : null} icon={TrendingUp} tone="slate" compact />
                             <DashboardMetricCard label="Total utang" value={formatBalance(data?.summary?.total_debt)} detail={data?.summary?.receivables != null ? "Piutang " + formatRp(data.summary.receivables) : null} icon={ReceiptText} tone="sand" compact />
-                            <DashboardMetricCard label="Kekayaan bersih" value={formatBalance(data?.summary?.net_worth)} detail="Kas + aset + piutang − utang" icon={Scale} tone="navy" compact />
+                            <DashboardMetricCard label={<NetWorthLabel />} value={formatBalance(data?.summary?.net_worth)} icon={Scale} tone="navy" compact />
                         </div>
                     </section>
 
@@ -725,7 +783,6 @@ export default function Cashflow({ view = "cashflow" }) {
                                 </div>
                             </div>
                             {cashAccounts.length ? cashAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />) : <EmptyRows label="Belum ada akun kas yang dicatat." />}
-                            {data?.summary?.estimated_marketplace_escrow != null && <p className="px-4 py-2 text-xs text-slate-500">Escrow marketplace {formatRp(data.summary.estimated_marketplace_escrow)} · estimasi di luar total posisi kas</p>}
                             <div className={balanceTotal}><span className="font-medium">Total posisi kas</span><strong className="break-all tabular-nums">{formatBalance(data?.summary?.cash_position)}</strong></div>
                         </div>
 
@@ -738,7 +795,30 @@ export default function Cashflow({ view = "cashflow" }) {
                                 <button type="button" onClick={() => openAccount(null, "asset")} className={balanceQuietButton}><Plus className="h-3.5 w-3.5" /> Tambah</button>
                             </div>
                             {assetAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />)}
-                            {data?.summary?.inventory_value != null ? <a href="/stock-management" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-slate-100 px-4 py-3 text-sm font-semibold text-[#304674] hover:bg-[#eff4f8] dark:border-slate-700 dark:text-[#dbeaf8] dark:hover:bg-[#263649] sm:px-5"><span>Persediaan milik sendiri</span><span className="break-all tabular-nums">{formatRp(data.summary.inventory_value)}</span></a> : !assetAccounts.length && <EmptyRows label="Belum ada aset atau investasi yang dicatat." />}
+                            {data?.summary?.inventory_value != null ? (
+                                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slate-100 px-4 py-3 dark:border-slate-700 sm:px-5">
+                                    <div className="min-w-0">
+                                        <a href="/stock-management" className="rounded-sm text-sm font-semibold text-[#304674] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:text-[#dbeaf8]">Persediaan milik sendiri</a>
+                                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+                                            {data.summary.inventory_included ? "Masuk total aset" : "Di luar total aset"}
+                                        </p>
+                                    </div>
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span className="break-all text-sm font-semibold tabular-nums text-[#304674] dark:text-[#dbeaf8]">{formatRp(data.summary.inventory_value)}</span>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={data.summary.inventory_included}
+                                            aria-label="Masukkan persediaan ke total aset"
+                                            disabled={savingInventoryInclusion}
+                                            onClick={updateInventoryInclusion}
+                                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-offset-slate-800 ${data.summary.inventory_included ? "bg-[#304674] dark:bg-[#476796]" : "bg-slate-400 dark:bg-slate-600"}`}
+                                        >
+                                            <span aria-hidden="true" className={`h-4 w-4 rounded-full bg-white transition-transform ${data.summary.inventory_included ? "translate-x-5" : ""}`} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : !assetAccounts.length && <EmptyRows label="Belum ada aset atau investasi yang dicatat." />}
                             <div className={balanceTotal}><span className="font-medium">Total aset</span><strong className="break-all tabular-nums">{formatBalance(data?.summary?.assets)}</strong></div>
                         </div>
                     </section>

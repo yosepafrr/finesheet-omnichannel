@@ -29,6 +29,31 @@ class ProductController extends Controller
         $pages = $this->paginationMap($request->input('pages', []));
         $limits = $this->paginationMap($request->input('limits', []));
         $search = trim((string) $request->input('search', ''));
+        $status = $request->validate([
+            'listing_status' => ['sometimes', 'required', Rule::in(['all', 'unknown', ...array_keys(Product::LISTING_STATUSES)])],
+        ])['listing_status'] ?? 'all';
+
+        $listingQuery = Product::query()
+            ->whereIn('store_id', $stores->pluck('id'))
+            ->when($search !== '', function ($productQuery) use ($search) {
+                $searchPattern = '%'.mb_strtolower($search).'%';
+                $productQuery->where(function ($searchQuery) use ($searchPattern) {
+                    $searchQuery
+                        ->whereRaw('LOWER(product_name) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(product_sku) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('CAST(product_id AS VARCHAR) LIKE ?', [$searchPattern])
+                        ->orWhereHas('variantProducts', function ($variantQuery) use ($searchPattern) {
+                            $variantQuery
+                                ->whereRaw('LOWER(model_sku) LIKE ?', [$searchPattern])
+                                ->orWhereRaw('LOWER(model_name) LIKE ?', [$searchPattern]);
+                        });
+                });
+            });
+        $statusCounts = array_fill_keys(['all', ...array_keys(Product::LISTING_STATUSES), 'unknown'], 0);
+        foreach ((clone $listingQuery)->selectRaw('product_status, COUNT(*) AS total')->groupBy('product_status')->get() as $row) {
+            $statusCounts[$row->listingStatus()] += (int) $row->total;
+            $statusCounts['all'] += (int) $row->total;
+        }
 
         $serializeProduct = function (Product $product) use ($canViewHpp, $hppService) {
             $hpp = $canViewHpp ? $hppService->productDetails($product) : null;
@@ -38,6 +63,7 @@ class ProductController extends Controller
                 'platform_product_id' => $product->product_id,
                 'product_name' => $product->product_name,
                 'product_sku' => $product->product_sku,
+                'listing_status' => $product->listingStatus(),
                 'stock' => $product->stock,
                 'price' => $product->price,
                 'hpp' => $hpp['hpp'] ?? null,
@@ -58,6 +84,7 @@ class ProductController extends Controller
                         'tier_index' => $variant->tier_index,
                         'variant_options' => $variant->variant_options,
                         'model_sku' => $variant->model_sku,
+                        'stock_sync_available' => $variant->isAvailableForStockSync(),
                         'stock' => $variant->stock,
                         'price' => $variant->price,
                         'hpp' => $hpp['hpp'] ?? null,
@@ -69,25 +96,13 @@ class ProductController extends Controller
         };
 
         return response()->json([
-            'stores' => $stores->map(function ($store) use ($pages, $limits, $search, $serializeProduct, $canViewHpp, $hppService, $user) {
+            'stores' => $stores->map(function ($store) use ($pages, $limits, $listingQuery, $status, $serializeProduct, $canViewHpp, $hppService, $user) {
                 $page = max((int) ($pages[(string) $store->id] ?? 1), 1);
                 $perPage = min(max((int) ($limits[(string) $store->id] ?? 30), 1), 100);
 
-                $query = Product::query()
+                $query = (clone $listingQuery)
                     ->where('store_id', $store->id)
-                    ->when($search !== '', function ($productQuery) use ($search) {
-                        $searchPattern = '%'.mb_strtolower($search).'%';
-                        $productQuery->where(function ($searchQuery) use ($searchPattern) {
-                            $searchQuery
-                                ->whereRaw('LOWER(product_name) LIKE ?', [$searchPattern])
-                                ->orWhereRaw('LOWER(product_sku) LIKE ?', [$searchPattern])
-                                ->orWhereHas('variantProducts', function ($variantQuery) use ($searchPattern) {
-                                    $variantQuery
-                                        ->whereRaw('LOWER(model_sku) LIKE ?', [$searchPattern])
-                                        ->orWhereRaw('LOWER(model_name) LIKE ?', [$searchPattern]);
-                                });
-                        });
-                    })
+                    ->when($status !== 'all', fn ($query) => $query->listingStatus($status))
                     ->with([
                         'store',
                         'supplier',
@@ -133,6 +148,7 @@ class ProductController extends Controller
                 ];
             }),
             'store_options' => $storeOptions->values(),
+            'listing_status_counts' => $statusCounts,
             'can_view_hpp' => $canViewHpp,
             'suppliers' => Supplier::query()
                 ->where('user_id', $user->id)

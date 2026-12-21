@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Exceptions\MarketplaceListingUnavailable;
+use App\Models\Product;
 use App\Models\Store;
+use App\Models\VariantProduct;
 use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +14,8 @@ use RuntimeException;
 
 class TiktokService
 {
+    public const PRODUCT_NOT_FOUND_CODES = [12019150, 12052032, 12052260];
+
     protected $appKey;
 
     protected $appSecret;
@@ -195,6 +200,11 @@ class TiktokService
             'status' => $response->status(),
             'count' => count($res['data']['products'] ?? []),
         ]);
+
+        if (! $response->successful() || (string) ($res['code'] ?? '') !== '0'
+            || ! is_array($res['data']['products'] ?? null)) {
+            throw new RuntimeException('Gagal mengambil daftar produk TikTok Shop.');
+        }
 
         return $res;
     }
@@ -700,15 +710,27 @@ class TiktokService
     private function resolveInventory(Store $store, string $productId, string $skuId, int $targetStock): array
     {
         $detail = $this->getProductDetail($store, $productId);
-        $skus = data_get($detail, 'data.skus', []);
-        $currentInventory = [];
-
-        foreach (is_array($skus) ? $skus : [] as $sku) {
-            if ((string) ($sku['id'] ?? '') === $skuId) {
-                $currentInventory = $sku['inventory'] ?? [];
-                break;
-            }
+        $status = strtoupper(trim((string) data_get($detail, 'data.status')));
+        if (in_array((int) ($detail['code'] ?? 0), self::PRODUCT_NOT_FOUND_CODES, true)) {
+            throw new MarketplaceListingUnavailable(Product::UNAVAILABLE_STATUS);
         }
+        if ((string) ($detail['code'] ?? '') !== '0' || $status === '') {
+            throw new RuntimeException('Status terbaru listing TikTok Shop belum dapat dipastikan.');
+        }
+        if ($status !== 'ACTIVATE') {
+            throw new MarketplaceListingUnavailable($status);
+        }
+
+        $skus = data_get($detail, 'data.skus');
+        if (! is_array($skus)) {
+            throw new RuntimeException('SKU terbaru listing TikTok Shop belum dapat dipastikan.');
+        }
+        $sku = collect($skus)->first(fn ($sku) => (string) ($sku['id'] ?? '') === $skuId);
+        $skuStatus = data_get($sku, 'status_info.status');
+        if (! $sku || ! VariantProduct::allowsStockSync($skuStatus)) {
+            throw new MarketplaceListingUnavailable($skuStatus ?? 'UNAVAILABLE', variant: true);
+        }
+        $currentInventory = $sku['inventory'] ?? [];
 
         $warehouses = array_values(array_filter(
             is_array($currentInventory) ? $currentInventory : [],

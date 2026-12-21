@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\MarketplaceListingUnavailable;
 use App\Models\SkuSyncMember;
 use App\Services\ShopeeService;
 use App\Services\TiktokService;
@@ -63,6 +64,12 @@ class SyncStockToMarketplaceJob implements ShouldQueue
             return;
         }
 
+        if (! $member->canPushStock()) {
+            $member->update(['sync_status' => 'idle', 'last_sync_error' => null]);
+
+            return;
+        }
+
         $variant = $member->group?->masterVariant;
         if ($variant?->isDropship() || ($variant?->is_bundle && $variant->bundleComponents()
             ->whereHas('componentVariant.stockProfile', fn ($query) => $query->where('kind', 'dropship'))->exists())) {
@@ -107,7 +114,8 @@ class SyncStockToMarketplaceJob implements ShouldQueue
             ]);
 
             $group = $member->group;
-            if ($group && ! $group->members()->where('sync_status', '!=', 'synced')->exists()) {
+            if ($group && ! $group->members()->where('sync_status', '!=', 'synced')
+                ->with(['product', 'variant'])->get()->contains(fn (SkuSyncMember $member) => $member->canPushStock())) {
                 $group->update(['last_synced_at' => now()]);
             }
 
@@ -119,6 +127,10 @@ class SyncStockToMarketplaceJob implements ShouldQueue
                 'variant_id' => $member->platform_variant_id,
                 'stock' => $targetStock,
             ]);
+        } catch (MarketplaceListingUnavailable $e) {
+            $listing = $e->variant ? $member->variant : $member->product;
+            $listing?->update([$e->variant ? 'status' : 'product_status' => $e->status]);
+            $member->update(['sync_status' => 'idle', 'last_sync_error' => null]);
         } catch (Throwable $e) {
             $member->update([
                 'sync_status' => 'failed',

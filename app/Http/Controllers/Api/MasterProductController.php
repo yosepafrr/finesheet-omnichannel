@@ -449,6 +449,12 @@ class MasterProductController extends Controller
         }
 
         $products = $productIds->map(fn (int $id) => $productsById->get($id));
+        if ($products->contains(fn (Product $product) => $product->listingStatus() !== 'active')) {
+            throw ValidationException::withMessages([
+                'product_ids' => 'Hanya produk marketplace yang aktif yang bisa dijadikan produk master.',
+            ]);
+        }
+
         $prepared = $products->map(fn (Product $product) => [
             'product' => $product,
             'entries' => $this->marketplaceMasterEntries($product),
@@ -1209,6 +1215,7 @@ class MasterProductController extends Controller
     {
         if ($product->variantProducts->isNotEmpty()) {
             return $product->variantProducts
+                ->filter(fn ($variant) => $variant->isAvailableForStockSync())
                 ->map(function ($variant) use ($product) {
                     $sku = trim((string) $variant->model_sku);
                     if ($sku === '' || $sku === '0') {
@@ -1647,7 +1654,7 @@ class MasterProductController extends Controller
     {
         $product ??= $variant->masterProduct;
         $group = $variant->syncGroup;
-        $members = $group?->members ?? collect();
+        $members = ($group?->members ?? collect())->filter(fn ($member) => $member->canPushStock());
         $stores = $members->groupBy('store_id')->map(function (Collection $storeMembers) {
             $status = collect(['failed', 'pending', 'idle', 'synced'])
                 ->first(fn ($candidate) => $storeMembers->contains('sync_status', $candidate)) ?? 'idle';

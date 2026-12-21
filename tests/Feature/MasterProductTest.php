@@ -68,6 +68,7 @@ class MasterProductTest extends TestCase
             Product::create([
                 'store_id' => $store->id,
                 'platform' => $store->platform,
+                'product_status' => $store->platform === 'Shopee' ? 'NORMAL' : 'ACTIVATE',
                 'product_id' => 1000 + $index,
                 'product_name' => "Kemeja {$index}",
                 'product_sku' => 'SKU-GABUNG',
@@ -87,6 +88,61 @@ class MasterProductTest extends TestCase
         $this->assertDatabaseCount('sku_sync_groups', 1);
         $this->assertDatabaseCount('sku_sync_members', 2);
         Bus::assertNotDispatched(SyncStockToMarketplaceJob::class);
+    }
+
+    public function test_inactive_listings_are_filterable_but_cannot_be_linked_or_converted(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create();
+        $store = $this->createStore($user, 'Tiktokshop', 'Toko TikTok', 'SHOP-1');
+        $listings = collect(['ACTIVATE', 'SELLER_DEACTIVATED', 'DELETED', null])
+            ->map(fn ($status, $index) => Product::create([
+                'store_id' => $store->id,
+                'platform' => $store->platform,
+                'product_id' => 1000 + $index,
+                'product_name' => "Listing {$index}",
+                'product_sku' => 'SKU-GABUNG',
+                'product_status' => $status,
+            ]));
+        $otherStore = $this->createStore($user, 'Shopee', 'Toko Shopee', 'SHOP-2');
+        Product::create([
+            'store_id' => $otherStore->id,
+            'platform' => $otherStore->platform,
+            'product_id' => 2000,
+            'product_name' => 'Listing aktif Shopee',
+            'product_status' => 'NORMAL',
+        ]);
+
+        $this->actingAs($user)->getJson('/api/products?listing_status=active')
+            ->assertOk()->assertJsonCount(1, 'stores.0.products')
+            ->assertJsonPath('stores.0.products.0.id', $listings[0]->id)
+            ->assertJsonPath('listing_status_counts.all', 5)
+            ->assertJsonPath('listing_status_counts.active', 2)
+            ->assertJsonPath('listing_status_counts.inactive', 1)
+            ->assertJsonPath('listing_status_counts.deleted', 1)
+            ->assertJsonPath('listing_status_counts.review', 0);
+        $this->getJson('/api/products?listing_status=all&store_id='.$store->id.'&'.http_build_query(['limits' => [$store->id => 1]]))
+            ->assertOk()->assertJsonCount(1, 'stores.0.products')
+            ->assertJsonPath('listing_status_counts.all', 4)
+            ->assertJsonPath('listing_status_counts.active', 1);
+        $this->getJson('/api/products?listing_status=deleted&search=1002')
+            ->assertOk()->assertJsonPath('stores.0.products.0.id', $listings[2]->id)
+            ->assertJsonPath('listing_status_counts.all', 1)
+            ->assertJsonPath('listing_status_counts.active', 0)
+            ->assertJsonPath('listing_status_counts.deleted', 1);
+        $this->getJson('/api/products?listing_status=unknown')
+            ->assertOk()->assertJsonPath('stores.0.products.0.id', $listings[3]->id);
+        foreach ($listings->skip(1) as $listing) {
+            $this->postJson('/api/master-products/convert-marketplace', ['product_ids' => [$listing->id]])
+                ->assertUnprocessable()->assertJsonValidationErrors('product_ids');
+        }
+
+        $master = $this->postJson('/api/master-products', $this->payload())->assertCreated();
+        $this->assertDatabaseCount('sku_sync_members', 1);
+        $this->assertDatabaseHas('sku_sync_members', ['product_id' => $listings[0]->id]);
+        $listings[0]->update(['product_status' => 'SELLER_DEACTIVATED']);
+        $this->getJson('/api/master-products/'.$master->json('id'))
+            ->assertOk()->assertJsonPath('variants.0.stores_count', 0);
     }
 
     public function test_master_list_is_paginated_per_variant_sku(): void
@@ -260,6 +316,7 @@ class MasterProductTest extends TestCase
         Product::create([
             'store_id' => $store->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 2001,
             'product_name' => 'Kemeja Marketplace',
             'product_sku' => 'SKU-GABUNG',
@@ -431,6 +488,7 @@ class MasterProductTest extends TestCase
         $marketplaceProduct = Product::create([
             'store_id' => $store->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 3001,
             'product_name' => 'Produk Marketplace',
             'product_sku' => 'SKU-GABUNG',
@@ -572,6 +630,7 @@ class MasterProductTest extends TestCase
             Product::create([
                 'store_id' => $store->id,
                 'platform' => $store->platform,
+                'product_status' => $store->platform === 'Shopee' ? 'NORMAL' : 'ACTIVATE',
                 'product_id' => 4000 + $index,
                 'product_name' => "Produk {$index}",
                 'product_sku' => 'SKU-DETEKSI',
@@ -607,6 +666,7 @@ class MasterProductTest extends TestCase
                 Product::create([
                     'store_id' => $store->id,
                     'platform' => $store->platform,
+                    'product_status' => $store->platform === 'Shopee' ? 'NORMAL' : 'ACTIVATE',
                     'product_id' => 5000 + ($storeIndex * 10) + $skuIndex,
                     'product_name' => $sku === 'SKU-BULK-A' ? 'Kemeja Bulk' : 'Celana Bulk',
                     'product_sku' => $sku,
@@ -699,6 +759,7 @@ class MasterProductTest extends TestCase
             Product::create([
                 'store_id' => $store->id,
                 'platform' => 'Shopee',
+                'product_status' => 'NORMAL',
                 'product_id' => 7000 + $index,
                 'product_name' => "Produk {$sku}",
                 'product_sku' => $sku,
@@ -932,6 +993,7 @@ class MasterProductTest extends TestCase
         $marketplaceProduct = Product::create([
             'store_id' => $store->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 91001,
             'product_name' => 'Produk Marketplace Tetap Ada',
             'product_sku' => 'jas-w-navy-xxl',
@@ -999,6 +1061,7 @@ class MasterProductTest extends TestCase
             'store_id' => $store->id,
             'supplier_id' => $supplier->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 81001,
             'product_name' => 'Kemeja Marketplace',
             'product_sku' => 'PARENT-SKU',
@@ -1072,6 +1135,7 @@ class MasterProductTest extends TestCase
         $firstProduct = Product::create([
             'store_id' => $firstStore->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 82001,
             'product_name' => 'Produk Pertama',
             'product_sku' => 'SKU-KONVERSI-SAMA',
@@ -1081,6 +1145,7 @@ class MasterProductTest extends TestCase
         $secondProduct = Product::create([
             'store_id' => $secondStore->id,
             'platform' => 'Tiktokshop',
+            'product_status' => 'ACTIVATE',
             'product_id' => 82002,
             'product_name' => 'Produk Kedua',
             'product_sku' => 'sku-konversi-sama',
@@ -1116,6 +1181,7 @@ class MasterProductTest extends TestCase
         $otherProduct = Product::create([
             'store_id' => $otherStore->id,
             'platform' => 'Shopee',
+            'product_status' => 'NORMAL',
             'product_id' => 83001,
             'product_name' => 'Produk Milik Orang Lain',
             'product_sku' => 'SKU-OTHER',

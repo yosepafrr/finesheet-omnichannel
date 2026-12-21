@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\OrderStockSyncRequested;
+use App\Exceptions\MarketplaceListingUnavailable;
 use App\Jobs\SyncStockToMarketplaceJob;
 use App\Models\MasterProduct;
 use App\Models\MasterProductVariant;
@@ -68,6 +69,39 @@ class StockSyncTest extends TestCase
         $this->assertSame(15, $variant->fresh()->stock);
         $this->assertSame('synced', $member->fresh()->sync_status);
         $this->assertNotNull($member->fresh()->last_synced_at);
+        $this->assertNull($member->fresh()->last_sync_error);
+    }
+
+    public function test_job_skips_inactive_listings_even_when_an_update_is_already_queued(): void
+    {
+        Queue::fake();
+        [$product, $variant, $group, $member] = $this->createShopeeSyncMember();
+        $member->update(['sync_status' => 'failed', 'last_sync_error' => 'Previous failure']);
+        $product->update(['product_status' => 'UNLIST']);
+
+        $this->assertSame(0, app(StockSyncService::class)->setMasterStock($group, 15));
+        Queue::assertNothingPushed();
+
+        $shopee = Mockery::mock(ShopeeService::class)->shouldNotReceive('updateStock')->getMock();
+        $tiktok = Mockery::mock(TiktokService::class)->shouldNotReceive('updateInventory')->getMock();
+        (new SyncStockToMarketplaceJob($member->id, 15))->handle($shopee, $tiktok);
+
+        $this->assertSame(7, $variant->fresh()->stock);
+        $this->assertSame('idle', $member->fresh()->sync_status);
+        $this->assertNull($member->fresh()->last_sync_error);
+    }
+
+    public function test_job_saves_a_newly_discovered_listing_status_without_marking_it_failed(): void
+    {
+        [$product, $variant, , $member] = $this->createShopeeSyncMember();
+        $shopee = Mockery::mock(ShopeeService::class);
+        $shopee->shouldReceive('updateStock')->once()->andThrow(new MarketplaceListingUnavailable('SELLER_DELETE'));
+
+        (new SyncStockToMarketplaceJob($member->id, 15))->handle($shopee, Mockery::mock(TiktokService::class));
+
+        $this->assertSame('deleted', $product->fresh()->listingStatus());
+        $this->assertSame(7, $variant->fresh()->stock);
+        $this->assertSame('idle', $member->fresh()->sync_status);
         $this->assertNull($member->fresh()->last_sync_error);
     }
 
@@ -545,6 +579,7 @@ class StockSyncTest extends TestCase
         $product = Product::create([
             'store_id' => $store->id,
             'platform' => $platform,
+            'product_status' => $platform === 'Shopee' ? 'NORMAL' : 'ACTIVATE',
             'product_id' => $productId,
             'product_name' => 'Test Product',
             'product_sku' => $sku,

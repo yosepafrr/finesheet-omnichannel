@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Store;
+use App\Services\MarketplaceCatalogStatus;
 use App\Services\ShopeeService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -30,7 +31,7 @@ class SyncShopeeProductJob implements ShouldBeUnique, ShouldQueue
         return (string) ($this->storeId ?? 'all');
     }
 
-    public function handle(ShopeeService $shopee): void
+    public function handle(ShopeeService $shopee, MarketplaceCatalogStatus $catalogStatus): void
     {
         $stores = Store::query()
             ->where('platform', 'Shopee')
@@ -39,13 +40,19 @@ class SyncShopeeProductJob implements ShouldBeUnique, ShouldQueue
 
         foreach ($stores as $store) {
             try {
+                $startedAt = now();
                 $items = $shopee->getItemList($store);
+                $statuses = collect($items)->mapWithKeys(fn ($item) => [
+                    (string) $item['item_id'] => isset($item['item_status']) ? strtoupper(trim($item['item_status'])) : null,
+                ])->all();
+                $catalogStatus->reconcile($store, $statuses, $startedAt);
 
                 foreach ($items as $item) {
                     if (! empty($item['item_id'])) {
                         HandleShopeeProductWebhookJob::dispatch(
                             $store->shopee_shop_id,
-                            $item['item_id']
+                            $item['item_id'],
+                            $statuses[$item['item_id']]
                         )->onQueue('products');
                     }
                 }

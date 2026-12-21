@@ -27,6 +27,19 @@ class SkuSyncMember extends Model
         'last_synced_at' => 'datetime',
     ];
 
+    public function canPushStock(): bool
+    {
+        if ($this->product?->listingStatus() !== 'active') {
+            return false;
+        }
+
+        if ($this->variant_product_id || ! in_array((string) $this->platform_variant_id, ['', '0'], true)) {
+            return $this->variant?->isAvailableForStockSync() === true;
+        }
+
+        return true;
+    }
+
     public function group()
     {
         return $this->belongsTo(SkuSyncGroup::class, 'sku_sync_group_id');

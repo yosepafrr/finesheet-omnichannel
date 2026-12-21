@@ -28,7 +28,7 @@ class HandleTiktokProductWebhookJob implements ShouldBeUnique, ShouldQueue
 
     protected $productId;
 
-    public function __construct($shopId, $productId)
+    public function __construct($shopId, $productId, public ?string $catalogStatus = null)
     {
         $this->shopId = $shopId;
         $this->productId = $productId;
@@ -55,9 +55,15 @@ class HandleTiktokProductWebhookJob implements ShouldBeUnique, ShouldQueue
             $tiktok->ensureValidToken($store);
 
             $detailResponse = $tiktok->getProductDetail($store, $this->productId);
-            $item = $detailResponse['data'] ?? null;
+            $item = (string) ($detailResponse['code'] ?? '') === '0' ? ($detailResponse['data'] ?? null) : null;
 
             if (! $item) {
+                if (in_array((int) ($detailResponse['code'] ?? 0), TiktokService::PRODUCT_NOT_FOUND_CODES, true)) {
+                    Product::query()->where('store_id', $store->id)->where('product_id', $this->productId)
+                        ->where(fn ($query) => $query->whereNull('product_status')
+                            ->orWhereNotIn('product_status', Product::LISTING_STATUSES['deleted']))
+                        ->update(['product_status' => Product::UNAVAILABLE_STATUS]);
+                }
                 Log::warning("No product details found from TikTok for {$this->productId}");
 
                 return;
@@ -78,7 +84,7 @@ class HandleTiktokProductWebhookJob implements ShouldBeUnique, ShouldQueue
                     'image' => $imageUrl,
                     'price' => $item['skus'][0]['price']['tax_exclusive_price'] ?? $item['skus'][0]['price']['sale_price'] ?? 0,
                     'product_sku' => $item['skus'][0]['seller_sku'] ?? null,
-                    'product_status' => $item['status'] ?? null,
+                    'product_status' => $item['status'] ?? $this->catalogStatus ?? null,
                     'stock' => $stock,
                     'category' => $item['category_id'] ?? $item['category_list'][0]['id'] ?? null,
                 ]
@@ -128,7 +134,7 @@ class HandleTiktokProductWebhookJob implements ShouldBeUnique, ShouldQueue
                             'model_sku' => $sku['seller_sku'] ?? null,
                             'stock' => $variantStock,
                             'price' => $variantPrice,
-                            'status' => 'NORMAL',
+                            'status' => data_get($sku, 'status_info.status') ?? 'NORMAL',
                             'variant_name' => $variantName,
                             'variant_options' => $variantOptions,
                             'tier_index' => $tierIndex,
@@ -140,7 +146,7 @@ class HandleTiktokProductWebhookJob implements ShouldBeUnique, ShouldQueue
                 $savedItem->variantProducts()
                     ->whereNotIn('model_id', $syncedSkuIds)
                     ->delete();
-            } else {
+            } elseif ($savedItem->listingStatus() === 'active' && isset($item['skus'])) {
                 $savedItem->variantProducts()->delete();
             }
 

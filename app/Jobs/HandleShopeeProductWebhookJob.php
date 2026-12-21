@@ -30,7 +30,7 @@ class HandleShopeeProductWebhookJob implements ShouldBeUnique, ShouldQueue
 
     protected $itemId;
 
-    public function __construct($shopId, $itemId)
+    public function __construct($shopId, $itemId, public ?string $catalogStatus = null)
     {
         $this->shopId = $shopId;
         $this->itemId = $itemId;
@@ -59,8 +59,6 @@ class HandleShopeeProductWebhookJob implements ShouldBeUnique, ShouldQueue
             $shopee->ensureValidToken($store);
 
             $itemDetails = $shopee->getItemBaseInfo($store, [$this->itemId]);
-            $itemVariants = $shopee->getItemsVariant($store, [$this->itemId]);
-
             if (empty($itemDetails)) {
                 Log::warning("No item base info found from Shopee for item {$this->itemId}");
 
@@ -80,12 +78,13 @@ class HandleShopeeProductWebhookJob implements ShouldBeUnique, ShouldQueue
                     'image' => $item['promotion_image']['image_url_list'][0] ?? null,
                     'price' => $item['price_info'][0]['current_price'] ?? 0,
                     'product_sku' => $item['item_sku'] ?? null,
-                    'product_status' => $item['item_status'] ?? null,
+                    'product_status' => $item['item_status'] ?? $this->catalogStatus ?? null,
                     'stock' => $item['stock_info_v2']['summary_info']['total_available_stock'] ?? 0,
                     'category' => $item['category_id'] ?? null,
                 ]
             );
 
+            $itemVariants = $shopee->getItemsVariant($store, [$this->itemId]);
             $models = $itemVariants[$item['item_id']]['model'] ?? [];
             $syncedModelIds = [];
             if (! empty($models)) {
@@ -119,12 +118,9 @@ class HandleShopeeProductWebhookJob implements ShouldBeUnique, ShouldQueue
                 }
             }
 
-            $product->variantProducts()
-                ->when(
-                    $syncedModelIds !== [],
-                    fn ($query) => $query->whereNotIn('model_id', $syncedModelIds)
-                )
-                ->delete();
+            if (isset($itemVariants[$item['item_id']]) && ($product->listingStatus() === 'active' || $syncedModelIds !== [])) {
+                $product->variantProducts()->whereNotIn('model_id', $syncedModelIds)->delete();
+            }
 
             event(new ProductCreated($product));
             RefreshMasterSkuLinksForProductJob::dispatch($product->id)->onQueue('products');

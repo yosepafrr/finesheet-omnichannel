@@ -310,7 +310,8 @@ class StockSyncService
 
     private function dispatchMemberUpdates(SkuSyncGroup $group, int $stock): int
     {
-        $members = $group->members()->get();
+        $members = $group->members()->with(['product', 'variant'])->get()
+            ->filter(fn ($member) => $member->canPushStock());
         foreach ($members as $member) {
             $member->update(['sync_status' => 'pending', 'sync_requested_at' => now(), 'last_sync_error' => null]);
             SyncStockToMarketplaceJob::dispatch($member->id, $stock)->onQueue('products')->afterCommit();

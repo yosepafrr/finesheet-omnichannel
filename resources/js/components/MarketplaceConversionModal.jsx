@@ -3,12 +3,13 @@ import { AlertTriangle, CheckCircle2, LoaderCircle, PackagePlus, X } from "lucid
 import React, { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 
-function productEntries(product) {
+export function marketplaceMasterEntries(product) {
+    if (product?.listing_status !== "active") return [];
     const entries = product?.variants?.length ? product.variants : [product];
 
     return entries.filter((entry) => {
         const sku = String(entry.model_sku ?? entry.product_sku ?? "").trim();
-        return sku !== "" && sku !== "0";
+        return entry.stock_sync_available !== false && sku !== "" && sku !== "0";
     });
 }
 
@@ -21,12 +22,12 @@ export default function MarketplaceConversionModal({
     onConfirm,
 }) {
     const summary = useMemo(() => {
-        const entries = products.flatMap(productEntries);
+        const entries = products.flatMap(marketplaceMasterEntries);
         const existing = entries.filter(
             (entry) => entry.master_product_variant_id,
         ).length;
         const withoutSku = products.filter(
-            (product) => productEntries(product).length === 0,
+            (product) => marketplaceMasterEntries(product).length === 0,
         ).length;
 
         return {

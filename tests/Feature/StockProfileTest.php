@@ -62,10 +62,29 @@ class StockProfileTest extends TestCase
 
         FinancialAccount::create(['user_id' => $user->id, 'name' => 'Escrow', 'category' => 'cash', 'subtype' => 'marketplace',
             'source_type' => 'marketplace_escrow', 'is_active' => true, 'balance' => 200000, 'synced_at' => now()]);
+        FinancialAccount::create(['user_id' => $user->id, 'name' => 'Bank', 'category' => 'cash', 'subtype' => 'bank',
+            'is_active' => true, 'balance' => 300000]);
+        FinancialAccount::create(['user_id' => $user->id, 'name' => 'Aset usaha', 'category' => 'asset', 'subtype' => 'equipment',
+            'is_active' => true, 'balance' => 100000]);
         $this->getJson('/api/cashflow')->assertOk()
-            ->assertJsonPath('data.summary.cash_position', 0)
+            ->assertJsonPath('data.summary.cash_position', 500000)
             ->assertJsonPath('data.summary.estimated_marketplace_escrow', 200000)
-            ->assertJsonPath('data.summary.assets', 600000);
+            ->assertJsonPath('data.summary.inventory_included', true)
+            ->assertJsonPath('data.summary.assets', 700000)
+            ->assertJsonPath('data.summary.net_worth', 1200000);
+
+        $this->putJson('/api/cashflow/inventory-inclusion', ['included' => false])->assertNoContent();
+        $this->getJson('/api/cashflow')->assertOk()
+            ->assertJsonPath('data.summary.cash_position', 500000)
+            ->assertJsonPath('data.summary.inventory_value', 600000)
+            ->assertJsonPath('data.summary.inventory_included', false)
+            ->assertJsonPath('data.summary.assets', 100000)
+            ->assertJsonPath('data.summary.net_worth', 600000);
+
+        $this->putJson('/api/cashflow/inventory-inclusion', ['included' => true])->assertNoContent();
+        $this->getJson('/api/cashflow')->assertOk()
+            ->assertJsonPath('data.summary.inventory_included', true)
+            ->assertJsonPath('data.summary.assets', 700000);
     }
 
     public function test_snapshots_preserve_previous_hpp_and_movements_keep_their_profile(): void

@@ -10,6 +10,7 @@ use App\Models\CashflowTransaction;
 use App\Models\FinancialAccount;
 use App\Models\FinancialTransfer;
 use App\Models\FinancialObligation;
+use App\Models\Setting;
 use App\Models\StockProfile;
 use App\Services\AccessControlService;
 use App\Services\CashflowService;
@@ -26,6 +27,8 @@ use Throwable;
 
 class CashflowController extends Controller
 {
+    private const INVENTORY_INCLUSION_SETTING = 'balance_sheet_inventory_inclusion';
+
     public function index(
         Request $request,
         CashflowService $cashflowService,
@@ -147,12 +150,12 @@ class CashflowController extends Controller
         $hasStockProfiles = StockProfile::where('user_id', $user->id)->exists();
         $inventoryValue = $hasStockProfiles && $access->allows($request, 'products.hpp.view')
             ? $stockDashboard->warehouseValue($user) : null;
-        $cashAccounts = $accounts->where('category', 'cash');
-        if ($hasStockProfiles) {
-            $cashAccounts = $cashAccounts->reject(fn (FinancialAccount $account) => $account->source_type === 'marketplace_escrow');
-        }
-        $cashPosition = (float) $cashAccounts->sum('balance');
-        $assets = (float) $accounts->where('category', 'asset')->sum('balance') + ($inventoryValue ?? 0);
+        $includeInventory = $inventoryValue !== null && (Setting::query()
+            ->where('user_id', $user->id)
+            ->where('key', self::INVENTORY_INCLUSION_SETTING)
+            ->first()?->value['included'] ?? true);
+        $cashPosition = (float) $accounts->where('category', 'cash')->sum('balance');
+        $assets = (float) $accounts->where('category', 'asset')->sum('balance') + ($includeInventory ? $inventoryValue : 0);
         $manualDebt = (float) $obligations
             ->where('kind', 'debt')
             ->where('status', 'open')
@@ -187,8 +190,9 @@ class CashflowController extends Controller
                 ],
                 'summary' => [
                     'cash_position' => $cashPosition,
-                    'estimated_marketplace_escrow' => $hasStockProfiles && $escrowAccount ? (float) $escrowAccount->balance : null,
+                    'estimated_marketplace_escrow' => $escrowAccount ? (float) $escrowAccount->balance : null,
                     'inventory_value' => $inventoryValue,
+                    'inventory_included' => $includeInventory,
                     'assets' => $assets,
                     'supplier_payable' => $supplierDebt,
                     'manual_debt' => $manualDebt,
@@ -357,6 +361,19 @@ class CashflowController extends Controller
         }
 
         return true;
+    }
+
+    public function updateInventoryInclusion(Request $request, AccessControlService $access)
+    {
+        abort_unless($access->allows($request, 'products.hpp.view'), 403);
+        $request->validate(['included' => 'required|boolean']);
+
+        Setting::updateOrCreate(
+            ['user_id' => $request->user()->id, 'key' => self::INVENTORY_INCLUSION_SETTING],
+            ['value' => ['included' => $request->boolean('included')]],
+        );
+
+        return response()->noContent();
     }
 
     public function storeAccount(Request $request)

@@ -2,10 +2,23 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Product extends Model
 {
+    public const LISTING_STATUSES = [
+        'active' => ['NORMAL', 'ACTIVATE'],
+        'review' => ['REVIEWING', 'PENDING'],
+        'action_required' => ['BANNED', 'FAILED', 'FREEZE', 'PLATFORM_DEACTIVATED'],
+        'inactive' => ['UNLIST', 'SELLER_DEACTIVATED', 'DEACTIVATED'],
+        'draft' => ['DRAFT'],
+        'deleted' => ['DELETED', 'SELLER_DELETE', 'SHOPEE_DELETE'],
+    ];
+
+    public const UNAVAILABLE_STATUS = 'UNAVAILABLE';
+
     protected $fillable = [
         'store_id',
         'platform',
@@ -23,6 +36,33 @@ class Product extends Model
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function listingStatus(): string
+    {
+        $status = strtoupper(trim((string) $this->product_status));
+
+        foreach (self::LISTING_STATUSES as $category => $statuses) {
+            if (in_array($status, $statuses, true)) {
+                return $category;
+            }
+        }
+
+        return 'unknown';
+    }
+
+    public function scopeListingStatus(Builder $query, string $category): Builder
+    {
+        $status = DB::raw('UPPER(TRIM(product_status))');
+        if ($category === 'unknown') {
+            $knownStatuses = array_merge(...array_values(self::LISTING_STATUSES));
+
+            return $query->where(fn (Builder $query) => $query
+                ->whereNull('product_status')
+                ->orWhereNotIn($status, $knownStatuses));
+        }
+
+        return $query->whereIn($status, self::LISTING_STATUSES[$category]);
     }
 
     public function store()

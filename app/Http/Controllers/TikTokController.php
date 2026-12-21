@@ -190,7 +190,7 @@ class TikTokController extends Controller
                                 'model_sku' => $sku['seller_sku'] ?? null,
                                 'stock' => $variantStock,
                                 'price' => $variantPrice,
-                                'status' => 'NORMAL',
+                                'status' => data_get($sku, 'status_info.status') ?? 'NORMAL',
                                 'variant_name' => $variantName,
                                 'variant_options' => $variantOptions,
                                 'tier_index' => $tierIndex,
