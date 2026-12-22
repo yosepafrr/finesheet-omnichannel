@@ -1,5 +1,5 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import { useEffect, useState, useCallback, useRef } from "react";
-import { createPortal } from "react-dom";
 import axios from "axios";
 import { ChevronDown, LoaderCircle, Plug, PlugZap, Plus, RefreshCw, Search, Store, Trash2, Unplug } from "lucide-react";
 import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
@@ -258,10 +258,9 @@ export default function StoreList() {
                                     <PlatformIcon platform={store.platform} logo={store.logo} />
                                     <div className="min-w-0">
                                         <h3 className="break-words text-sm font-bold text-[#304674] dark:text-[#dbeaf8]">{store.store_name}</h3>
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                            <span className="capitalize">{connections.find(({ slug }) => slug === platformSlug(store.platform))?.name || store.platform}</span>
-                                            {store.shop_id != null && <span className="break-all tabular-nums">ID {store.shop_id}</span>}
-                                        </div>
+                                        <p className="mt-0.5 text-xs capitalize text-slate-500 dark:text-slate-400">
+                                            {connections.find(({ slug }) => slug === platformSlug(store.platform))?.name || store.platform}
+                                        </p>
                                         <StoreOrderSyncStatus sync={syncsByStore[String(store.id)]} />
                                     </div>
                                 </div>
@@ -288,17 +287,13 @@ export default function StoreList() {
                 </section>
             </div>
 
-            {storeToDelete && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => !isDeleting && setStoreToDelete(null)} />
+            {storeToDelete && (
+                <ModalOverlay confirmation onBackdropClick={() => !isDeleting && setStoreToDelete(null)}>
                     <div
-                        role="dialog"
+                        role="alertdialog"
                         aria-modal="true"
                         aria-labelledby="delete-store-title"
                         aria-describedby="delete-store-description"
-                        onKeyDown={(event) => {
-                            if (event.key === "Escape" && !isDeleting) setStoreToDelete(null);
-                        }}
                         className={`${panel} relative w-full max-w-md p-4 shadow-xl sm:p-5`}
                     >
                         <div className="flex items-start gap-3">
@@ -306,14 +301,14 @@ export default function StoreList() {
                                 <Trash2 size={18} aria-hidden="true" />
                             </span>
                             <div className="min-w-0">
-                                <h2 id="delete-store-title" className="break-words text-base font-bold text-[#304674] dark:text-[#dbeaf8]">Hapus Toko {storeToDelete.store_name}?</h2>
+                                <h2 id="delete-store-title" className="finesheet-modal-title break-words text-base font-bold text-[#304674] dark:text-[#dbeaf8]">Hapus Toko {storeToDelete.store_name}?</h2>
                                 <div id="delete-store-description" className="mt-1.5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
                                     <p>Koneksi toko ke Finesheet akan diputus. Data pesanan dan produk toko ini di database lokal akan ikut terhapus.</p>
                                     <p>Toko di {storeToDelete.platform} tetap tersedia.</p>
                                 </div>
                             </div>
                         </div>
-                        <div className="mt-4 flex flex-wrap justify-end gap-2">
+                        <div className="finesheet-modal-actions mt-4 flex flex-wrap justify-end gap-2">
                             <button type="button" autoFocus disabled={isDeleting} onClick={() => setStoreToDelete(null)} className={`${quietAction} ${focusRing} disabled:opacity-50`}>Batal</button>
                             <button type="button" disabled={isDeleting} onClick={handleDelete} className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-rose-700 px-3 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50 ${focusRing}`}>
                                 {isDeleting && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}
@@ -321,8 +316,7 @@ export default function StoreList() {
                             </button>
                         </div>
                     </div>
-                </div>,
-                document.body
+                </ModalOverlay>
             )}
 
             <OnboardingTour

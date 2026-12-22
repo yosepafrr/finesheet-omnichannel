@@ -1,3 +1,4 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import {
     useState,
     useEffect,
@@ -133,11 +134,11 @@ function FulfillmentModal({ state, busy, onClose, onSubmit }) {
     if (!state) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-            <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800" onMouseDown={(event) => event.stopPropagation()}>
+        <ModalOverlay onBackdropClick={onClose}>
+            <div role="dialog" aria-modal="true" aria-labelledby="fulfillment-dialog-title" className="w-full max-w-md overflow-hidden">
                 <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-700">
                     <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white">
+                        <h3 id="fulfillment-dialog-title" className="finesheet-modal-title font-bold text-slate-900 dark:text-white">
                             {state.printAfterArrange ? "Atur pengiriman + cetak resi" : "Atur pengiriman"}
                         </h3>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -149,7 +150,7 @@ function FulfillmentModal({ state, busy, onClose, onSubmit }) {
                     </button>
                 </div>
                 <div className="space-y-4 px-5 py-5">
-                    <div className="flex items-start gap-3 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+                    <div className="flex items-start gap-3 rounded-lg border border-blue-100 bg-[#eff4f8] px-4 py-3 text-xs leading-relaxed text-[#304674] dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8]">
                         <span className="material-symbols-rounded mt-0.5 text-[18px]">tune</span>
                         <span>
                             Metode pengiriman mengikuti pengaturan masing-masing toko. Jika metode tersebut tidak tersedia untuk suatu pesanan, sistem otomatis menggunakan metode yang disediakan marketplace.
@@ -157,7 +158,7 @@ function FulfillmentModal({ state, busy, onClose, onSubmit }) {
                     </div>
                     {state.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-300">{state.error}</p>}
                 </div>
-                <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/30">
+                <div className="finesheet-modal-actions finesheet-modal-footer flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/30">
                     <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">Batal</button>
                     <button type="button" disabled={busy} onClick={onSubmit} className="inline-flex items-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#263961] disabled:cursor-not-allowed disabled:opacity-50">
                         <span className={`material-symbols-rounded text-[18px] ${busy ? "animate-spin" : ""}`}>{busy ? "progress_activity" : "local_shipping"}</span>
@@ -165,7 +166,7 @@ function FulfillmentModal({ state, busy, onClose, onSubmit }) {
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalOverlay>
     );
 }
 
@@ -238,6 +239,7 @@ function FulfillmentRowActions({ order, canArrange, canPrint, canManageSettings,
     const handleArrange = (event) => {
         event.stopPropagation();
         setMenuOpen(false);
+        menuButtonRef.current?.focus({ preventScroll: true });
         onArrange(order.id);
     };
 

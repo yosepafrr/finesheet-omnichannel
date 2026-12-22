@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import axios from "axios";
 import { X, Plus, Trash2, Search, Save, LoaderCircle, Package } from "lucide-react";
 import FinesheetSelect from "@/components/ui/FinesheetSelect";
@@ -19,29 +19,11 @@ export default function ManualOrderModal({ order, onClose, onSaved }) {
     const [options, setOptions] = useState([]);
     const [searching, setSearching] = useState(false);
     const [error, setError] = useState("");
-    const [saving, setSaving] = useState(false);
-    const dialogRef = useRef(null);
     const savingRef = useRef(false);
+    const [saving, setSaving] = useState(false);
     const change = (key, value) => setForm((old) => ({ ...old, [key]: value }));
     const changeItem = (id, key, value) => setForm((old) => ({ ...old, items: old.items.map((item) => item.variant_id === id ? { ...item, [key]: value } : item) }));
     const total = form.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.price), 0) - Number(form.discount) + Number(form.shipping_fee);
-
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        const focused = document.activeElement;
-        document.body.style.overflow = "hidden";
-        dialogRef.current?.querySelector("input,button")?.focus();
-        const keyboard = (event) => {
-            if (event.key === "Escape" && !savingRef.current) onClose();
-            if (event.key !== "Tab") return;
-            const nodes = [...dialogRef.current.querySelectorAll("button:not(:disabled),input:not(:disabled),textarea:not(:disabled),[tabindex='0']")].filter((node) => node.offsetParent !== null);
-            const first = nodes[0], last = nodes[nodes.length - 1];
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-        };
-        document.addEventListener("keydown", keyboard);
-        return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", keyboard); focused?.focus(); };
-    }, [onClose]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -82,11 +64,11 @@ export default function ManualOrderModal({ order, onClose, onSaved }) {
 
     const allowedStatuses = statuses.filter(({ value }) => ({ PROCESSED: ["PROCESSED", "SHIPPED", "COMPLETED", "CANCELLED"], SHIPPED: ["SHIPPED", "COMPLETED"], COMPLETED: ["COMPLETED"], CANCELLED: ["CANCELLED"] }[order?.order_status] || []).includes(value));
 
-    return createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-3 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-            <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="manual-order-title" className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-slate-800">
+    return (
+        <ModalOverlay onBackdropClick={() => !savingRef.current && onClose()}>
+            <section role="dialog" aria-modal="true" aria-labelledby="manual-order-title" className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-slate-800">
                 <header className="flex shrink-0 items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-slate-700">
-                    <div><h2 id="manual-order-title" className="font-bold text-gray-900 dark:text-white">{order ? "Kelola pesanan manual" : "Tambah pesanan manual"}</h2><p className="mt-1 text-xs text-gray-500">{order?.order_sn || "WhatsApp, offline, dan penjualan langsung"}</p></div>
+                    <div><h2 id="manual-order-title" className="finesheet-modal-title font-bold text-gray-900 dark:text-white">{order ? "Kelola pesanan manual" : "Tambah pesanan manual"}</h2><p className="mt-1 text-xs text-gray-500">{order?.order_sn || "WhatsApp, offline, dan penjualan langsung"}</p></div>
                     <button type="button" onClick={onClose} disabled={saving} className="rounded p-2 text-gray-500 hover:bg-gray-100" aria-label="Tutup"><X size={20} /></button>
                 </header>
                 <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -133,9 +115,9 @@ export default function ManualOrderModal({ order, onClose, onSaved }) {
                         {order && <p className="text-xs text-amber-700 dark:text-amber-300">Perubahan pembayaran atau akun tujuan akan menyesuaikan saldo dan catatan penerimaan di Cashflow.</p>}
                     </fieldset>
                     </div>
-                    <footer className="flex shrink-0 justify-end gap-2 border-t border-gray-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800"><button type="button" disabled={saving} onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-600 dark:text-slate-200">Batal</button><button disabled={saving || (!order && form.items.length === 0)} className="flex items-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-50">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />} {saving ? "Menyimpan..." : "Simpan"}</button></footer>
+                    <footer className="finesheet-modal-actions finesheet-modal-footer flex shrink-0 justify-end gap-2 border-t border-gray-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800"><button type="button" disabled={saving} onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-600 dark:text-slate-200">Batal</button><button disabled={saving || (!order && form.items.length === 0)} className="flex items-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-50">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />} {saving ? "Menyimpan..." : "Simpan"}</button></footer>
                 </form>
             </section>
-        </div>, document.body,
+        </ModalOverlay>
     );
 }

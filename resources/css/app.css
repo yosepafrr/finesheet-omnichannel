@@ -101,6 +101,60 @@
 }
 
 @layer components {
+    .finesheet-modal-content > [aria-modal="true"] {
+        border: 1px solid #dce0e9;
+        border-radius: 1rem;
+        background-color: #fff;
+        color: #38465f;
+        box-shadow: 0 16px 44px rgb(15 23 42 / 0.18);
+    }
+
+    .dark .finesheet-modal-content > [aria-modal="true"] {
+        border-color: #434b5f;
+        background-color: #1e293b;
+        color: #e0e5f0;
+    }
+
+    .finesheet-modal-content .finesheet-modal-title {
+        color: #304674;
+    }
+
+    .dark .finesheet-modal-content .finesheet-modal-title {
+        color: #dbeaf8;
+    }
+
+    .finesheet-modal-content .finesheet-modal-footer {
+        flex-wrap: wrap;
+        border-color: #dce0e9;
+        background-color: #f3f4f8;
+    }
+
+    .dark .finesheet-modal-content .finesheet-modal-footer {
+        border-color: #434b5f;
+        background-color: #2b3243;
+    }
+
+    .finesheet-modal-content .finesheet-modal-actions {
+        flex-wrap: wrap;
+    }
+
+    .finesheet-modal-content .finesheet-modal-actions > button {
+        min-height: 2.5rem;
+        border-radius: 0.5rem;
+        box-shadow: none;
+    }
+
+    .finesheet-modal-content .finesheet-modal-actions > button:focus-visible {
+        outline: 2px solid #6b92b2;
+        outline-offset: 2px;
+    }
+
+    .finesheet-modal:not([data-confirmation]):has(~ .finesheet-modal) > .finesheet-modal-backdrop,
+    .finesheet-modal[data-confirmation] ~ .finesheet-modal:not([data-confirmation]) > .finesheet-modal-backdrop,
+    .finesheet-modal[data-confirmation]:has(~ .finesheet-modal[data-confirmation]) > .finesheet-modal-backdrop {
+        visibility: hidden;
+    }
+
     .finesheet-app {
         height: 100vh;
         height: 100dvh;

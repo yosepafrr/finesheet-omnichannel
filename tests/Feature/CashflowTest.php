@@ -164,6 +164,31 @@ class CashflowTest extends TestCase
             ->assertJsonCount(0, 'data.supplier_payables');
     }
 
+    public function test_quick_balance_edit_preserves_the_other_account_fields(): void
+    {
+        $user = User::factory()->create();
+        $account = FinancialAccount::create([
+            'user_id' => $user->id,
+            'name' => 'BCA Operasional',
+            'category' => 'cash',
+            'subtype' => 'bank',
+            'balance' => 100000,
+            'notes' => 'Rekening operasional',
+            'is_active' => true,
+        ]);
+        $url = "/api/cashflow/accounts/{$account->id}";
+
+        $this->actingAs($user)->patchJson($url, ['balance' => '-1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('balance');
+
+        $this->patchJson($url, ['balance' => '200000.25', 'name' => 'Nama lama', 'notes' => null])
+            ->assertOk()
+            ->assertJsonPath('data.balance', '200000.25')
+            ->assertJsonPath('data.name', 'BCA Operasional')
+            ->assertJsonPath('data.notes', 'Rekening operasional');
+    }
+
     public function test_user_cannot_update_another_users_financial_account(): void
     {
         $owner = User::factory()->create();

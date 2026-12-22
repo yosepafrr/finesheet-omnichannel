@@ -1,3 +1,4 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -144,17 +145,6 @@ function AdjustmentModal({ action, variant, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const closeOnEscape = (event) => event.key === "Escape" && onClose();
-        document.addEventListener("keydown", closeOnEscape);
-        return () => {
-            document.body.style.overflow = previous;
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [onClose]);
-
     const currentOnHand = number(variant.on_hand);
     const parsedQuantity = Math.max(0, Number.parseInt(quantity, 10) || 0);
     const projectedOnHand =
@@ -205,18 +195,11 @@ function AdjustmentModal({ action, variant, onClose, onSaved }) {
     const stockOpname = action === "stock_opname";
 
     return (
-        <motion.div
-            className="fixed inset-0 z-[10000] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onMouseDown={(event) =>
-                event.target === event.currentTarget && onClose()
-            }
-        >
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
             <motion.form
+                role="dialog" aria-modal="true" aria-label={config.title}
                 onSubmit={submit}
-                className="w-full max-w-md overflow-hidden rounded-t-xl bg-white shadow-2xl sm:rounded-xl dark:bg-slate-800"
+                className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-800"
                 initial={{ opacity: 0, y: 24, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 16, scale: 0.98 }}
@@ -229,7 +212,7 @@ function AdjustmentModal({ action, variant, onClose, onSaved }) {
                             </span>
                         </span>
                         <div className="min-w-0">
-                            <h2 className="font-bold text-slate-900 dark:text-white">
+                            <h2 className="finesheet-modal-title font-bold text-slate-900 dark:text-white">
                                 {stockOpname ? "Atur Persediaan" : config.title}
                             </h2>
                             <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
@@ -364,7 +347,7 @@ function AdjustmentModal({ action, variant, onClose, onSaved }) {
                     </label>
                 </div>
 
-                <div className="flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
+                <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
                     <button
                         type="button"
                         onClick={onClose}
@@ -385,7 +368,7 @@ function AdjustmentModal({ action, variant, onClose, onSaved }) {
                     </button>
                 </div>
             </motion.form>
-        </motion.div>
+        </ModalOverlay>
     );
 }
 

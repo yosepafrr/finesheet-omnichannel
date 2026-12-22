@@ -1,6 +1,6 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Clock3, ImageOff, LoaderCircle, Pause, Play, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import AppLayout from "../../views/components/layouts/AppLayout";
 import FinesheetSelect from "../components/ui/FinesheetSelect";
@@ -43,21 +43,14 @@ function ProductPicker({ store, onClose, onSave }) {
             .finally(() => { if (!controller.signal.aborted) setLoading(false); }), 250);
         return () => { clearTimeout(timer); controller.abort(); };
     }, [store.id, search, page]);
-    useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const key = (e) => { if (e.key === "Escape" && !saving) onClose(); };
-        document.addEventListener("keydown", key);
-        return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", key); };
-    }, [onClose, saving]);
     const submit = async () => {
         setSaving(true); setError("");
         try { await onSave([...selected]); onClose(); } catch (e) { setError(errorText(e)); } finally { setSaving(false); }
     };
-    return createPortal(<div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-3 backdrop-blur-sm" onClick={() => { if (!saving) onClose(); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="boost-picker-title" className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-slate-800 dark:text-slate-100" onClick={(e) => e.stopPropagation()}>
+    return (<ModalOverlay onBackdropClick={() => !saving && onClose()}>
+        <section role="dialog" aria-modal="true" aria-labelledby="boost-picker-title" className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-slate-800 dark:text-slate-100">
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 p-5 dark:border-slate-700">
-                <div><h2 id="boost-picker-title" className="text-base font-bold">Pilih produk tetap</h2><p className="mt-1 text-xs text-gray-500">{store.name} / {selected.size} dari 5 produk dipilih</p></div>
+                <div><h2 id="boost-picker-title" className="finesheet-modal-title text-base font-bold">Pilih produk tetap</h2><p className="mt-1 text-xs text-gray-500">{store.name} / {selected.size} dari 5 produk dipilih</p></div>
                 <button type="button" className={secondary} disabled={saving} aria-label="Tutup" onClick={onClose}><X size={17} /></button>
             </header>
             <div className="shrink-0 px-5 pt-4"><div className="relative"><Search size={16} className="absolute left-3 top-3 text-gray-400" /><input autoFocus aria-label="Cari produk" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Cari nama produk, SKU, atau ID..." className="w-full rounded-md border border-gray-200 bg-transparent py-2.5 pl-9 pr-3 text-sm focus:border-[#374673] focus:outline-none dark:border-slate-600" /></div></div>
@@ -68,12 +61,12 @@ function ProductPicker({ store, onClose, onSave }) {
                     <ProductImage src={item.image} /><div className="min-w-0"><p className="line-clamp-2 text-sm font-semibold">{item.name}</p><p className="mt-1 break-all text-xs text-gray-400">{item.sku || item.item_id}</p></div>
                 </label>)}</div>}
             </div>
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-slate-700">
+            <footer className="finesheet-modal-footer flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-4 dark:border-slate-700">
                 <div className="flex items-center gap-2"><button type="button" aria-label="Halaman sebelumnya" className={secondary} disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft size={15} /></button><span className="text-xs">{page} / {catalog?.last_page || 1}</span><button type="button" aria-label="Halaman berikutnya" className={secondary} disabled={loading || page >= (catalog?.last_page || 1)} onClick={() => setPage((p) => p + 1)}><ChevronRight size={15} /></button></div>
                 <button type="button" disabled={saving} onClick={submit} className={primary}>{saving ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}Simpan pilihan</button>
             </footer>
         </section>
-    </div>, document.body);
+    </ModalOverlay>);
 }
 
 export default function ShopeeBoost() {
@@ -110,7 +103,7 @@ export default function ShopeeBoost() {
         try { await callback(); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
     };
     const selectedIds = (store) => store.items.filter((i) => i.selected).map((i) => i.item_id);
-    return <AppLayout isBlurred={!!picker}>
+    return <AppLayout>
         <div className="space-y-5 text-gray-800 dark:text-slate-100">
             <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-bold">Naikkan Produk Shopee</h1><p className="mt-1 text-sm text-gray-500">{stores.length} toko / {stores.filter((s) => s.enabled).length} otomatisasi aktif</p></div><div className="w-full sm:w-64"><FinesheetSelect value={filter} onChange={setFilter} ariaLabel="Filter toko" icon="storefront" options={[{ value: "all", label: "Semua toko Shopee" }, ...stores.map((s) => ({ value: String(s.id), label: s.name }))]} /></div></header>
             {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>{error}</span><button onClick={load} className={secondary}><RefreshCw size={14} />Coba lagi</button></div>}

@@ -29,6 +29,8 @@ class CashflowController extends Controller
 {
     private const INVENTORY_INCLUSION_SETTING = 'balance_sheet_inventory_inclusion';
 
+    private const ACCOUNT_BALANCE_RULE = 'required|numeric|min:0|max:999999999999999999';
+
     public function index(
         Request $request,
         CashflowService $cashflowService,
@@ -429,7 +431,10 @@ class CashflowController extends Controller
                 'account' => 'Portofolio terintegrasi diperbarui otomatis dan tidak dapat diedit manual.',
             ]);
         }
-        $account->update($this->validateAccount($request));
+        $attributes = $request->isMethod('PATCH')
+            ? $request->validate(['balance' => self::ACCOUNT_BALANCE_RULE])
+            : $this->validateAccount($request);
+        $account->update($attributes);
 
         return response()->json(['status' => 'success', 'data' => $account->fresh()]);
     }
@@ -586,7 +591,7 @@ class CashflowController extends Controller
             'name' => 'required|string|max:100',
             'category' => 'required|in:cash,asset',
             'subtype' => 'required|in:cash,bank,ewallet,marketplace,investment,property,other_asset',
-            'balance' => 'required|numeric|min:0|max:999999999999999999',
+            'balance' => self::ACCOUNT_BALANCE_RULE,
             'notes' => 'nullable|string|max:1000',
         ]);
     }

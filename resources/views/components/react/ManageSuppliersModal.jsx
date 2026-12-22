@@ -308,7 +308,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="relative bg-white dark:bg-slate-900 w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh] z-10"
+                className="relative bg-white dark:bg-slate-900 w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90dvh] z-10"
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0 bg-slate-50/50 dark:bg-slate-800/30">
@@ -317,7 +317,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                             <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                            <h2 id="manage-suppliers-title" className="text-base font-bold text-slate-800 dark:text-white">
+                            <h2 id="manage-suppliers-title" className="finesheet-modal-title text-base font-bold text-slate-800 dark:text-white">
                                 Kelola Data Supplier
                             </h2>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -494,7 +494,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                                             />
                                         </div>
                                     </div>
-                                    <div className="flex justify-end gap-2 pt-2">
+                                    <div className="finesheet-modal-actions flex justify-end gap-2 pt-2">
                                         <button
                                             type="button"
                                             onClick={() => setIsEditingSupplier(false)}
@@ -553,7 +553,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2">
+                                        <div className="finesheet-modal-actions flex items-center gap-2">
                                             <button
                                                 type="button"
                                                 onClick={() => handleStartEdit(s)}
@@ -946,7 +946,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                             <div className="w-16 h-16 bg-rose-50 dark:bg-rose-950/40 rounded-2xl flex items-center justify-center mx-auto mb-4 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/40 shadow-sm">
                                 <Trash2 className="w-8 h-8" />
                             </div>
-                            <h3 id="delete-supplier-title" className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+                            <h3 id="delete-supplier-title" className="finesheet-modal-title text-lg font-bold text-slate-900 dark:text-white mb-2">
                                 Hapus Supplier?
                             </h3>
                             <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
@@ -958,7 +958,7 @@ export default function ManageSuppliersModal({ isOpen, onClose, suppliers = [], 
                                     Produk yang sebelumnya dialokasikan ke supplier ini akan otomatis dilepas statusnya menjadi <strong className="text-slate-700 dark:text-slate-300 font-semibold">Belum Ditentukan (Unassigned)</strong>. Tindakan ini tidak dapat dibatalkan.
                                 </span>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="finesheet-modal-actions flex items-center gap-3">
                                 <button
                                     type="button"
                                     disabled={isDeletingId}

@@ -246,18 +246,6 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
         return () => controller.abort();
     }, [granularity, isOpen, point?.key, storeId]);
 
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape") onClose();
-        };
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [isOpen, onClose]);
-
     const events = useMemo(() => {
         const source = data?.events || [];
         return activeFilter === "all"
@@ -306,7 +294,7 @@ export default function ProfitBreakdownModal({ isOpen, point, granularity, store
                                 : <ReceiptText size={19} aria-hidden="true" />}
                         </span>
                         <div className="min-w-0">
-                            <h2 id="profit-breakdown-title" className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
+                            <h2 id="profit-breakdown-title" className="finesheet-modal-title text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
                                 {showingPotentialAdjustments ? "Daftar Cancel / Return" : "Rincian Profit"}
                             </h2>
                             <p className="truncate text-xs text-slate-500 dark:text-slate-400">{point?.label}</p>

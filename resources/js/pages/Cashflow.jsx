@@ -100,6 +100,10 @@ function formatRp(value) {
     return `Rp ${Math.round(Number(value || 0)).toLocaleString("id-ID")}`;
 }
 
+function formatBalanceInput(value) {
+    return String(value ?? "").replace(/\.0+$/, "");
+}
+
 function formatDate(value, withTime = false) {
     if (!value) return "-";
     const date = new Date(value);
@@ -184,7 +188,7 @@ function Modal({ title, subtitle, icon: Icon, onClose, children, footer }) {
                         <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">{title}</h2>
+                        <h2 className="finesheet-modal-title text-base font-bold text-[#304674] dark:text-[#dbeaf8]">{title}</h2>
                         {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
                     </div>
                     <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800" aria-label="Tutup">
@@ -192,7 +196,7 @@ function Modal({ title, subtitle, icon: Icon, onClose, children, footer }) {
                     </button>
                 </header>
                 <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
-                <footer className="flex justify-end gap-2 border-t border-slate-200 bg-[#f3f4f8] px-5 py-4 dark:border-slate-700 dark:bg-[#2b3243]">
+                <footer className="finesheet-modal-actions finesheet-modal-footer flex justify-end gap-2 border-t px-5 py-4">
                     {footer}
                 </footer>
             </div>
@@ -324,7 +328,7 @@ function CashflowTransactionRow({ transaction, onEdit, onDelete }) {
     );
 }
 
-function AccountRow({ account, onEdit, onDelete }) {
+function AccountRow({ account, onEdit, onEditBalance, onDelete }) {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const icons = {
         bank: Landmark,
@@ -359,10 +363,17 @@ function AccountRow({ account, onEdit, onDelete }) {
                         ? (isSyncing && integratedStores.length === 0 ? "Menyiapkan snapshot escrow pertama..." : `${integratedStores.length} toko | Tidak termasuk saldo penjual`)
                         : (subtypeLabels[account.subtype] || account.subtype)}</p>
                 </div>
-                <p className="col-start-2 row-start-2 min-w-0 break-words text-sm font-bold tabular-nums text-[#304674] dark:text-[#dbeaf8] sm:col-start-3 sm:row-start-1">{formatRp(account.balance)}</p>
+                <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:col-start-3 sm:row-start-1">
+                    <p className="min-w-0 break-words text-sm font-bold tabular-nums text-[#304674] dark:text-[#dbeaf8]">{formatRp(account.balance)}</p>
+                    {onEditBalance && !account.source_type && (
+                        <button type="button" onClick={() => onEditBalance(account)} aria-label={`Edit saldo ${account.name}`} className="min-h-8 rounded-md border border-[#d5e0eb] px-2 text-xs font-semibold text-[#304674] transition hover:bg-[#eff4f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2] dark:border-[#434b5f] dark:text-[#dbeaf8] dark:hover:bg-[#263649]">
+                            Edit saldo
+                        </button>
+                    )}
+                </div>
                 <div className="col-start-3 row-span-2 row-start-1 flex gap-1 sm:col-start-4 sm:row-span-1">
                     {isIntegratedEscrow && integratedStores.length > 0 && <button type="button" onClick={() => setDetailsOpen((current) => !current)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" title="Rincian escrow">{detailsOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</button>}
-                    {!isIntegratedEscrow && <button type="button" onClick={() => onEdit(account)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>}
+                    {!isIntegratedEscrow && <button type="button" onClick={() => onEdit(account)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#304674] dark:hover:bg-slate-800" aria-label={`Edit akun ${account.name}`} title="Edit akun"><Pencil className="h-3.5 w-3.5" /></button>}
                     <button type="button" onClick={() => onDelete(account)} className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10" title={isIntegratedEscrow ? "Hapus integrasi escrow" : "Hapus"}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
             </div>
@@ -401,6 +412,7 @@ export default function Cashflow({ view = "cashflow" }) {
     const [savingInventoryInclusion, setSavingInventoryInclusion] = useState(false);
     const latestDataRequest = useRef(0);
     const [accountForm, setAccountForm] = useState(emptyAccount);
+    const editingBalance = modal === "account-balance";
     const [obligationForm, setObligationForm] = useState(emptyObligation);
     const [transactionForm, setTransactionForm] = useState(emptyTransaction);
     const [transferForm, setTransferForm] = useState(null);
@@ -563,10 +575,16 @@ export default function Cashflow({ view = "cashflow" }) {
             name: account.name,
             category: account.category,
             subtype: account.subtype,
-            balance: account.balance,
+            balance: formatBalanceInput(account.balance),
             notes: account.notes || "",
         } : { ...emptyAccount, category, subtype: category === "cash" ? "bank" : "investment" });
         setModal("account");
+    };
+
+    const openAccountBalance = (account) => {
+        setEditing(account);
+        setAccountForm({ ...emptyAccount, balance: formatBalanceInput(account.balance) });
+        setModal("account-balance");
     };
 
     const openObligation = (item = null, kind = "debt") => {
@@ -609,12 +627,19 @@ export default function Cashflow({ view = "cashflow" }) {
 
     const saveAccount = async (event) => {
         event.preventDefault();
+        if (saving) return;
         setSaving(true);
         try {
-            editing
-                ? await axios.put(`/api/cashflow/accounts/${editing.id}`, accountForm)
-                : await axios.post("/api/cashflow/accounts", accountForm);
-            toast.success(editing ? "Akun berhasil diperbarui" : "Akun berhasil ditambahkan");
+            if (editingBalance) {
+                await axios.patch(`/api/cashflow/accounts/${editing.id}`, { balance: accountForm.balance });
+                toast.success("Saldo berhasil diperbarui");
+            } else if (editing) {
+                await axios.put(`/api/cashflow/accounts/${editing.id}`, accountForm);
+                toast.success("Akun berhasil diperbarui");
+            } else {
+                await axios.post("/api/cashflow/accounts", accountForm);
+                toast.success("Akun berhasil ditambahkan");
+            }
             resetModal();
             await loadData(true);
         } catch (error) {
@@ -782,7 +807,7 @@ export default function Cashflow({ view = "cashflow" }) {
                                     <button type="button" onClick={() => openAccount(null, "cash")} className={balanceQuietButton}><Plus className="h-3.5 w-3.5" /> Tambah</button>
                                 </div>
                             </div>
-                            {cashAccounts.length ? cashAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />) : <EmptyRows label="Belum ada akun kas yang dicatat." />}
+                            {cashAccounts.length ? cashAccounts.map((account) => <AccountRow key={account.id} account={account} onEdit={openAccount} onEditBalance={openAccountBalance} onDelete={(item) => setDeleteTarget({ type: "accounts", item })} />) : <EmptyRows label="Belum ada akun kas yang dicatat." />}
                             <div className={balanceTotal}><span className="font-medium">Total posisi kas</span><strong className="break-all tabular-nums">{formatBalance(data?.summary?.cash_position)}</strong></div>
                         </div>
 
@@ -989,13 +1014,28 @@ export default function Cashflow({ view = "cashflow" }) {
                 </form>
             </Modal>}
 
-            {modal === "account" && <Modal title={editing ? "Edit akun atau aset" : "Tambah akun atau aset"} subtitle="Saldo dapat diperbarui kembali kapan saja." icon={Landmark} onClose={closeModal} footer={<><button type="button" onClick={closeModal} className="h-10 rounded-md border border-slate-200 px-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button><button type="submit" form="account-form" disabled={saving} className="flex h-10 min-w-28 items-center justify-center rounded-md bg-[#304674] px-4 text-sm font-semibold text-white disabled:opacity-60">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Simpan"}</button></>}>
+            {(modal === "account" || editingBalance) && <Modal title={editingBalance ? "Edit saldo" : editing ? "Edit akun atau aset" : "Tambah akun atau aset"} subtitle={editingBalance ? editing.name : "Saldo dapat diperbarui kembali kapan saja."} icon={Landmark} onClose={closeModal} footer={<><button type="button" onClick={closeModal} disabled={saving} className="h-10 rounded-md border border-slate-200 px-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button><button type="submit" form="account-form" disabled={saving} className="flex h-10 min-w-28 items-center justify-center rounded-md bg-[#304674] px-4 text-sm font-semibold text-white disabled:opacity-60">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Simpan"}</button></>}>
                 <form id="account-form" onSubmit={saveAccount} className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Kelompok"><SelectField value={accountForm.category} onChange={(event) => { const category = event.target.value; setAccountForm((current) => ({ ...current, category, subtype: category === "cash" ? "bank" : "investment" })); }}><option value="cash">Posisi kas</option><option value="asset">Aset</option></SelectField></Field>
-                    <Field label="Jenis"><SelectField value={accountForm.subtype} onChange={(event) => setAccountForm((current) => ({ ...current, subtype: event.target.value }))}>{accountTypes[accountForm.category].map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</SelectField></Field>
-                    <Field label="Nama akun atau portofolio"><input required value={accountForm.name} onChange={(event) => setAccountForm((current) => ({ ...current, name: event.target.value }))} className={inputClass} placeholder="Contoh: BCA Operasional" /></Field>
-                    <Field label="Nilai saat ini"><input required min="0" step="1" type="number" value={accountForm.balance} onChange={(event) => setAccountForm((current) => ({ ...current, balance: event.target.value }))} className={inputClass} placeholder="0" /></Field>
-                    <div className="sm:col-span-2"><Field label="Catatan"><textarea value={accountForm.notes} onChange={(event) => setAccountForm((current) => ({ ...current, notes: event.target.value }))} className={textAreaClass} placeholder="Opsional" /></Field></div>
+                    {!editingBalance && <>
+                        <Field label="Kelompok"><SelectField value={accountForm.category} onChange={(event) => { const category = event.target.value; setAccountForm((current) => ({ ...current, category, subtype: category === "cash" ? "bank" : "investment" })); }}><option value="cash">Posisi kas</option><option value="asset">Aset</option></SelectField></Field>
+                        <Field label="Jenis"><SelectField value={accountForm.subtype} onChange={(event) => setAccountForm((current) => ({ ...current, subtype: event.target.value }))}>{accountTypes[accountForm.category].map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</SelectField></Field>
+                        <Field label="Nama akun atau portofolio"><input required value={accountForm.name} onChange={(event) => setAccountForm((current) => ({ ...current, name: event.target.value }))} className={inputClass} placeholder="Contoh: BCA Operasional" /></Field>
+                    </>}
+                    <div className={editingBalance ? "sm:col-span-2" : undefined}>
+                        <Field label={editingBalance ? "Saldo baru" : "Nilai saat ini"}>
+                            <div className="relative">
+                                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-[#476796] dark:text-[#b9d3e8]">Rp</span>
+                                <input
+                                    required min="0" step="0.01" type="number" inputMode="decimal" autoFocus={editingBalance}
+                                    readOnly={saving} value={accountForm.balance}
+                                    onChange={(event) => setAccountForm((current) => ({ ...current, balance: event.target.value }))}
+                                    className="h-12 w-full rounded-lg border !border-[#c5d5e6] !bg-[#eff4f8] pl-10 pr-3 text-base font-semibold tabular-nums !text-[#304674] outline-none [appearance:textfield] focus:!border-[#304674] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none dark:!border-[#435872] dark:!bg-[#263649] dark:!text-[#dbeaf8] dark:focus:!border-[#6b92b2]"
+                                    placeholder="0"
+                                />
+                            </div>
+                        </Field>
+                    </div>
+                    {!editingBalance && <div className="sm:col-span-2"><Field label="Catatan"><textarea value={accountForm.notes} onChange={(event) => setAccountForm((current) => ({ ...current, notes: event.target.value }))} className={textAreaClass} placeholder="Opsional" /></Field></div>}
                 </form>
             </Modal>}
 

@@ -1,7 +1,8 @@
+import ConfirmationModal from "@/components/ui/ConfirmationModal";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Boxes, Clock3, Eye, Landmark, PackageCheck, Pencil, Plus, Settings2, ShieldCheck, Trash2, UserCog, X } from "lucide-react";
 import AppLayout from "../../views/components/layouts/AppLayout";
@@ -95,6 +96,7 @@ export default function TeamAccess() {
     const access = useAccess();
     const [data, setData] = useState({ profiles: [], permissions: {}, presets: {}, activity: [], stock_profiles: [] });
     const [loading, setLoading] = useState(true);
+    const [deletion, setDeletion] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -191,7 +193,6 @@ export default function TeamAccess() {
     };
 
     const remove = async (profile) => {
-        if (!window.confirm(`Hapus profil ${profile.name}? Perangkat yang sedang memakainya akan diminta login ulang.`)) return;
         try {
             await axios.delete(`/api/access-profiles/${profile.id}`);
             toast.success("Profil operator dihapus.");
@@ -202,7 +203,7 @@ export default function TeamAccess() {
     };
 
     return (
-        <AppLayout isBlurred={modalOpen}>
+        <AppLayout>
             <div className="space-y-6">
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -232,7 +233,7 @@ export default function TeamAccess() {
                                     </div>
                                     <div className="flex gap-2">
                                         <button type="button" onClick={() => openEdit(profile)} title="Edit profil" className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:text-[#304674] dark:border-slate-600"><Pencil className="h-4 w-4" /></button>
-                                        <button type="button" onClick={() => remove(profile)} title="Hapus profil" className="flex h-9 w-9 items-center justify-center rounded-md border border-rose-100 text-rose-500 hover:bg-rose-50 dark:border-rose-500/20"><Trash2 className="h-4 w-4" /></button>
+                                        <button type="button" onClick={() => setDeletion(profile)} title="Hapus profil" className="flex h-9 w-9 items-center justify-center rounded-md border border-rose-100 text-rose-500 hover:bg-rose-50 dark:border-rose-500/20"><Trash2 className="h-4 w-4" /></button>
                                     </div>
                                 </div>
                             ))}
@@ -249,10 +250,11 @@ export default function TeamAccess() {
                 </section>
             </div>
 
-            {typeof document !== "undefined" && createPortal(
-                <AnimatePresence>
-                    {modalOpen && <div className="fixed inset-0 z-[500] flex items-center justify-center p-4"><motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/55 backdrop-blur-sm" onClick={() => setModalOpen(false)} /><motion.form initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} onSubmit={submit} className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl dark:bg-slate-900">
-                        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 dark:border-slate-800"><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingId ? "Edit operator" : "Tambah operator"}</h2><p className="mt-1 text-xs text-slate-500">Tentukan tampilan dan tindakan yang diizinkan.</p></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-400"><X className="h-5 w-5" /></button></div>
+            <AnimatePresence>
+                {modalOpen && (
+                    <ModalOverlay onBackdropClick={() => !saving && setModalOpen(false)}>
+                        <motion.form role="dialog" aria-modal="true" aria-label={editingId ? "Edit operator" : "Tambah operator"} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} onSubmit={submit} className="relative z-10 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl dark:bg-slate-900">
+                        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 dark:border-slate-800"><div><h2 className="finesheet-modal-title text-lg font-bold text-slate-900 dark:text-white">{editingId ? "Edit operator" : "Tambah operator"}</h2><p className="mt-1 text-xs text-slate-500">Tentukan tampilan dan tindakan yang diizinkan.</p></div><button type="button" onClick={() => setModalOpen(false)} disabled={saving} aria-label="Tutup" className="text-slate-400"><X className="h-5 w-5" /></button></div>
                         <div className="overflow-y-auto p-6">
                             <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Nama operator</label>
                             <input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Contoh: Admin Gudang" className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
@@ -322,9 +324,19 @@ export default function TeamAccess() {
                             </div>
                             <label className="mt-6 flex cursor-pointer items-center justify-between rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><span><span className="block text-sm font-bold text-slate-700 dark:text-slate-200">Profil aktif</span><span className="text-xs text-slate-400">Profil nonaktif tidak dapat dipilih pada perangkat.</span></span><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} className="rounded border-slate-300 text-[#304674] focus:ring-[#304674]" /></label>
                         </div>
-                        <div className="flex gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-900"><button type="button" onClick={() => setModalOpen(false)} className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button><button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button></div>
-                    </motion.form></div>}
-                </AnimatePresence>, document.body,
+                        <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-900"><button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button><button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button></div>
+                        </motion.form>
+                    </ModalOverlay>
+                )}
+            </AnimatePresence>
+            {deletion && (
+                <ConfirmationModal
+                    title={"Hapus profil " + deletion.name + "?"}
+                    description="Perangkat yang sedang memakai profil ini akan diminta login ulang."
+                    confirmLabel="Hapus profil"
+                    onConfirm={() => remove(deletion)}
+                    onClose={() => setDeletion(null)}
+                />
             )}
         </AppLayout>
     );

@@ -245,7 +245,7 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
                 className={`relative bg-white dark:bg-slate-900 w-full ${
                     step === 'MAP_PRODUCTS' ? 'max-w-4xl' : 'max-w-xl'
-                } rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh] z-10 transition-all duration-300`}
+                } rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90dvh] z-10 transition-all duration-300`}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0 bg-slate-50/50 dark:bg-slate-800/30">
@@ -254,7 +254,7 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                             <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                            <h2 id="supplier-onboarding-title" className="text-base font-bold text-slate-800 dark:text-white">
+                            <h2 id="supplier-onboarding-title" className="finesheet-modal-title text-base font-bold text-slate-800 dark:text-white">
                                 {step === 'DECISION' && "Konfigurasi Supplier Bisnis"}
                                 {step === 'INPUT_SUPPLIERS' && "Daftarkan Supplier"}
                                 {step === 'MAP_PRODUCTS' && "Petakan Produk ke Supplier"}
@@ -486,7 +486,7 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                             </div>
 
                             {/* Buttons */}
-                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                            <div className="finesheet-modal-actions finesheet-modal-footer pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
                                 <button
                                     type="button"
                                     onClick={() => setStep('DECISION')}
@@ -651,7 +651,7 @@ export default function SupplierOnboardingModal({ isOpen, onClose, onSuccess }) 
                             )}
 
                             {/* Footer Buttons */}
-                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <div className="finesheet-modal-actions finesheet-modal-footer pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                                 <button
                                     type="button"
                                     onClick={() => setStep('INPUT_SUPPLIERS')}

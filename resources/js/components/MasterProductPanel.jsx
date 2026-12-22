@@ -1,3 +1,5 @@
+import ConfirmationModal from "@/components/ui/ConfirmationModal";
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -142,28 +144,6 @@ function AvailableStockLink({ row, align = "right", compact = false }) {
 function canBrowseStock(access, row) {
     const profiles = access.active_profile?.stock_scope?.profile_ids;
     return access.can("stock.skus.view") && (profiles == null || profiles.includes(Number(row.stock_profile_id ?? 0)));
-}
-
-function useModalScrollLock(onClose) {
-    useEffect(() => {
-        const mainContainer = document.getElementById("main-scroll-container");
-        const previousMainOverflow = mainContainer?.style.overflowY || "";
-        const previousBodyOverflow = document.body.style.overflow;
-
-        if (mainContainer) mainContainer.style.overflowY = "hidden";
-        document.body.style.overflow = "hidden";
-
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape") onClose();
-        };
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            if (mainContainer) mainContainer.style.overflowY = previousMainOverflow;
-            document.body.style.overflow = previousBodyOverflow;
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [onClose]);
 }
 
 function ProductImage({ row, size = "md" }) {
@@ -347,7 +327,6 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
     const [componentOptions, setComponentOptions] = useState([]);
     const [componentLoading, setComponentLoading] = useState(false);
 
-    useModalScrollLock(onClose);
 
     const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
@@ -461,9 +440,9 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overscroll-contain bg-black/50 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-            <motion.form
+    return (
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+            <motion.form role="dialog" aria-modal="true" aria-label={row ? "Edit SKU Master" : "Tambah SKU Master"}
                 initial={{ opacity: 0, y: 14, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 onSubmit={submit}
@@ -471,7 +450,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
             >
                 <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
                     <div>
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{row ? "Edit SKU Master" : "Tambah SKU Master"}</h2>
+                        <h2 className="finesheet-modal-title text-lg font-bold text-slate-900 dark:text-white">{row ? "Edit SKU Master" : "Tambah SKU Master"}</h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">SKU yang sama akan terhubung ke listing marketplace secara otomatis.</p>
                     </div>
                     <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Tutup">
@@ -560,7 +539,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                     </div>
                 </div>
 
-                <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+                <div className="finesheet-modal-actions finesheet-modal-footer flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
                     <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
                     <button type="submit" disabled={saving || (form.is_bundle && form.components.length === 0)} className="inline-flex min-w-28 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600">
                         <span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>
@@ -568,8 +547,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                     </button>
                 </div>
             </motion.form>
-        </div>,
-        document.body,
+        </ModalOverlay>
     );
 }
 
@@ -579,7 +557,6 @@ function BulkMasterSkuModal({ detected, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    useModalScrollLock(onClose);
 
     const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
     const filtered = detected.filter((item) => {
@@ -625,9 +602,9 @@ function BulkMasterSkuModal({ detected, onClose, onSaved }) {
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overscroll-contain bg-black/50 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-            <motion.form
+    return (
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+            <motion.form role="dialog" aria-modal="true" aria-label="Tambah SKU Master Secara Massal"
                 initial={{ opacity: 0, y: 14, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 14, scale: 0.98 }}
@@ -636,7 +613,7 @@ function BulkMasterSkuModal({ detected, onClose, onSaved }) {
             >
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5 dark:border-slate-700">
                     <div className="min-w-0">
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Tambah SKU Master Secara Massal</h2>
+                        <h2 className="finesheet-modal-title text-lg font-bold text-slate-900 dark:text-white">Tambah SKU Master Secara Massal</h2>
                         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Pilih semua atau sebagian SKU yang akan dimasukkan ke katalog master.</p>
                     </div>
                     <button type="button" onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Tutup">
@@ -697,7 +674,7 @@ function BulkMasterSkuModal({ detected, onClose, onSaved }) {
 
                 <div className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-slate-700 dark:bg-slate-800">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Koneksi marketplace dilanjutkan otomatis di latar belakang.</p>
-                    <div className="flex justify-end gap-3">
+                    <div className="finesheet-modal-actions flex justify-end gap-3">
                         <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
                         <button type="submit" disabled={saving || selected.size === 0} className="inline-flex min-w-40 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600">
                             <span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "library_add"}</span>
@@ -706,8 +683,7 @@ function BulkMasterSkuModal({ detected, onClose, onSaved }) {
                     </div>
                 </div>
             </motion.form>
-        </div>,
-        document.body,
+        </ModalOverlay>
     );
 }
 
@@ -722,7 +698,6 @@ function MasterValueModal({ row, field, onClose, onSaved }) {
     const onOrder = Number(row.on_order || 0);
     const available = Math.max(0, value - onOrder - reserved);
 
-    useModalScrollLock(onClose);
 
     const updateValue = (nextValue) => {
         const normalized = Math.max(0, Number(nextValue) || 0);
@@ -754,9 +729,9 @@ function MasterValueModal({ row, field, onClose, onSaved }) {
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-            <motion.form
+    return (
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+            <motion.form role="dialog" aria-modal="true" aria-label={isStock ? "Atur Persediaan" : "Edit HPP"}
                 initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.96 }}
@@ -770,7 +745,7 @@ function MasterValueModal({ row, field, onClose, onSaved }) {
                             <span className="material-symbols-rounded">{isStock ? "inventory" : "payments"}</span>
                         </div>
                         <div className="min-w-0">
-                            <h2 className="font-bold text-slate-900 dark:text-white">{isStock ? "Atur Persediaan" : "Edit HPP"}</h2>
+                            <h2 className="finesheet-modal-title font-bold text-slate-900 dark:text-white">{isStock ? "Atur Persediaan" : "Edit HPP"}</h2>
                             <p className="truncate text-xs text-slate-500 dark:text-slate-400">{row.name}</p>
                         </div>
                     </div>
@@ -831,7 +806,7 @@ function MasterValueModal({ row, field, onClose, onSaved }) {
                     </>}
                 </div>
 
-                <div className="flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+                <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
                     <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
                     <button type="submit" disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#243558] disabled:opacity-60 dark:bg-blue-600">
                         <span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>
@@ -839,8 +814,7 @@ function MasterValueModal({ row, field, onClose, onSaved }) {
                     </button>
                 </div>
             </motion.form>
-        </div>,
-        document.body,
+        </ModalOverlay>
     );
 }
 
@@ -851,7 +825,6 @@ function BulkValueModal({ count, field, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    useModalScrollLock(onClose);
 
     const updateValue = (nextValue) => {
         const normalized = Math.max(0, Number(nextValue) || 0);
@@ -870,9 +843,9 @@ function BulkValueModal({ count, field, onClose, onSaved }) {
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-            <motion.form
+    return (
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+            <motion.form role="dialog" aria-modal="true" aria-label={isStock ? "Edit Stok Fisik Massal" : "Edit HPP Massal"}
                 initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.96 }}
@@ -886,7 +859,7 @@ function BulkValueModal({ count, field, onClose, onSaved }) {
                             <span className="material-symbols-rounded">{isStock ? "inventory" : "payments"}</span>
                         </div>
                         <div>
-                            <h2 className="font-bold text-slate-900 dark:text-white">{isStock ? "Edit Stok Fisik Massal" : "Edit HPP Massal"}</h2>
+                            <h2 className="finesheet-modal-title font-bold text-slate-900 dark:text-white">{isStock ? "Edit Stok Fisik Massal" : "Edit HPP Massal"}</h2>
                             <p className="text-xs text-slate-500 dark:text-slate-400">Nilai baru diterapkan ke {count} SKU terpilih.</p>
                         </div>
                     </div>
@@ -909,7 +882,7 @@ function BulkValueModal({ count, field, onClose, onSaved }) {
                         <p className="mt-3 text-center text-sm text-slate-500 dark:text-slate-400">{isStock ? `${value.toLocaleString("id-ID")} unit tersedia` : formatRp(value)}</p>
                     </div>
                 </div>
-                <div className="flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+                <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
                     <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
                     <button type="submit" disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#243558] disabled:opacity-60 dark:bg-blue-600">
                         <span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>
@@ -917,8 +890,7 @@ function BulkValueModal({ count, field, onClose, onSaved }) {
                     </button>
                 </div>
             </motion.form>
-        </div>,
-        document.body,
+        </ModalOverlay>
     );
 }
 
@@ -940,7 +912,6 @@ function BulkDataModal({ count, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    useModalScrollLock(onClose);
 
     const toggle = (key) => {
         setEnabled((current) => {
@@ -974,11 +945,11 @@ function BulkDataModal({ count, onClose, onSaved }) {
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-            <motion.form initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }} onSubmit={submit} className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+    return (
+        <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+            <motion.form role="dialog" aria-modal="true" aria-label="Edit Data Cluster" initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }} onSubmit={submit} className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800">
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-                    <div><h2 className="font-bold text-slate-900 dark:text-white">Edit Data Cluster</h2><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Pilih field yang akan diterapkan ke {count} SKU.</p></div>
+                    <div><h2 className="finesheet-modal-title font-bold text-slate-900 dark:text-white">Edit Data Cluster</h2><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Pilih field yang akan diterapkan ke {count} SKU.</p></div>
                     <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Tutup"><span className="material-symbols-rounded">close</span></button>
                 </div>
                 <div className="overflow-y-auto p-5">
@@ -1004,9 +975,9 @@ function BulkDataModal({ count, onClose, onSaved }) {
                     </div>
                     <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">SKU, stok, HPP, dan supplier memiliki aksi terpisah untuk mencegah konflik data unik.</p>
                 </div>
-                <div className="flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40"><button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">Batal</button><button type="submit" disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>{saving ? "Menyimpan" : "Terapkan"}</button></div>
+                <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40"><button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">Batal</button><button type="submit" disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>{saving ? "Menyimpan" : "Terapkan"}</button></div>
             </motion.form>
-        </div>, document.body,
+        </ModalOverlay>
     );
 }
 
@@ -1021,7 +992,7 @@ function SelectionCheckbox({ checked, indeterminate = false, onChange, label }) 
 }
 
 function PageSizeDropdown({ value, onChange }) {
-    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah SKU master per halaman" icon="format_list_numbered" compact className="w-40" menuMinWidth={144} />;
+    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah SKU master per halaman" icon="format_list_numbered" compact className="w-48" menuMinWidth={144} />;
 }
 
 function LoadingRows() {
@@ -1072,6 +1043,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
     const [supplierModal, setSupplierModal] = useState({ open: false, rows: [] });
     const [selectedIds, setSelectedIds] = useState(() => new Set());
     const [bulkBusy, setBulkBusy] = useState(false);
+    const [deletion, setDeletion] = useState(null);
     const [busyId, setBusyId] = useState(null);
     const [notice, setNotice] = useState("");
     const supplierRevisionRef = useRef(supplierRevision);
@@ -1170,8 +1142,12 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
         setValueModal({ open: true, row, field });
     };
 
-    const remove = async (row) => {
-        if (!window.confirm(`Hapus SKU master ${row.sku}? Produk marketplace tidak akan dihapus.`)) return;
+    const remove = (row) => setDeletion({
+        title: "Hapus SKU master " + row.sku + "?",
+        action: () => deleteSku(row),
+    });
+
+    const deleteSku = async (row) => {
         setBusyId(row.id);
         try {
             await axios.delete(`/api/master-products/${row.master_product_id}/variants/${row.id}`);
@@ -1357,7 +1333,20 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
         setError("");
         try {
             const selection = await resolveClusterSelection();
-            if (!window.confirm(`Hapus ${selection.count} SKU master dari cluster terpilih? Produk marketplace tidak akan dihapus.`)) return;
+            setDeletion({
+                title: "Hapus " + selection.count + " SKU master dari cluster terpilih?",
+                action: () => deleteClusterSelection(selection),
+            });
+        } catch (requestError) {
+            setError(errorMessage(requestError));
+        } finally {
+            setClusterBusy(false);
+        }
+    };
+
+    const deleteClusterSelection = async (selection) => {
+        setClusterBusy(true);
+        try {
             const response = await axios.delete("/api/master-products/variants/bulk", {
                 data: { variant_ids: selection.variant_ids },
             });
@@ -1628,6 +1617,16 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                     </>
                 )}
             </div>
+
+            {deletion && (
+                <ConfirmationModal
+                    title={deletion.title}
+                    description="Listing produk di marketplace tetap tersedia."
+                    confirmLabel="Hapus"
+                    onConfirm={deletion.action}
+                    onClose={() => setDeletion(null)}
+                />
+            )}
 
             <AnimatePresence>{modal.open && <MasterSkuModal row={modal.row} preset={modal.preset} suppliers={filterOptions.suppliers} onManageSuppliers={onManageSuppliers} onClose={() => setModal({ open: false, row: null, preset: null })} onSaved={refresh} />}</AnimatePresence>
             <AnimatePresence>{valueModal.open && <MasterValueModal row={valueModal.row} field={valueModal.field} onClose={() => setValueModal({ open: false, row: null, field: null })} onSaved={refresh} />}</AnimatePresence>

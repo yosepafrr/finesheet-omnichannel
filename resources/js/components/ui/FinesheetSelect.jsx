@@ -27,6 +27,7 @@ export default function FinesheetSelect({
     menuMinWidth = 220,
     multiple = false,
     displayLabel,
+    wrapLabels = false,
 }) {
     const [open, setOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -36,6 +37,7 @@ export default function FinesheetSelect({
     const keyboardStart = useRef(null);
     const listboxId = useId();
     const selected = options.find((option) => String(option.value) === String(value));
+    const labelLayout = wrapLabels ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate";
     const isOptionSelected = (option) => {
         if (!multiple) return String(option.value) === String(value);
         if (option.clearSelection) return value.length === 0;
@@ -176,7 +178,7 @@ export default function FinesheetSelect({
                         <SelectIcon icon={icon} size={17} />
                     </span>
                 )}
-                <span className={`min-w-0 flex-1 truncate text-left ${displayLabel || selected ? "text-slate-800 dark:text-slate-100" : "text-slate-400"}`}>
+                <span className={`min-w-0 flex-1 ${labelLayout} text-left ${displayLabel || selected ? "text-slate-800 dark:text-slate-100" : "text-slate-400"}`}>
                     {displayLabel || selected?.label || placeholder}
                 </span>
                 {multiple && value.length > 0 && <span aria-hidden="true" className="shrink-0 rounded-full bg-[#304674]/10 px-1.5 py-0.5 text-[10px] tabular-nums text-[#304674] dark:bg-blue-400/15 dark:text-blue-200">{value.length}</span>}
@@ -220,8 +222,8 @@ export default function FinesheetSelect({
                                                 <SelectIcon icon={isSelected ? Check : option.icon || icon} size={16} />
                                             </span>
                                         )}
-                                        <span lang={option.lang} className="min-w-0 flex-1 truncate">{option.label}</span>
-                                        {option.detail && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-300">{option.detail}</span>}
+                                        <span lang={option.lang} className={`min-w-0 flex-1 ${labelLayout}`}>{option.label}</span>
+                                        {option.detail && <span className={`shrink-0 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-300 ${wrapLabels ? "whitespace-nowrap rounded-sm tabular-nums" : "rounded"}`}>{option.detail}</span>}
                                         {!showOptionIcons && isSelected && <Check size={16} aria-hidden="true" />}
                                     </button>
                                 );

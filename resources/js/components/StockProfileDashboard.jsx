@@ -1,5 +1,6 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import axios from "axios";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Boxes, CalendarDays, ChartNoAxesCombined, Factory, Tag, Truck, Wallet, Warehouse } from "lucide-react";
 import DashboardChart from "./ui/DashboardChart";
 import DashboardMetricCard from "./ui/DashboardMetricCard";
@@ -225,14 +226,10 @@ export function ProfileSettings({
 }
 
 export function StockOrderDetails({ variant, onClose }) {
-    const dialog = useRef(null);
     const [page, setPage] = useState(1);
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        dialog.current?.showModal();
-    }, []);
     useEffect(() => {
         const controller = new AbortController();
         setData(null);
@@ -254,80 +251,77 @@ export function StockOrderDetails({ variant, onClose }) {
     }, [page, variant.id]);
 
     return (
-        <dialog
-            ref={dialog}
-            onClose={onClose}
-            aria-labelledby="stock-order-title"
-            className={`${panel} w-[min(92vw,32rem)] p-0 text-slate-900 backdrop:bg-slate-950/50 dark:text-white`}
-        >
-            <div className="flex items-center justify-between gap-4 border-b border-slate-200 p-4 dark:border-slate-700">
-                <div>
-                    <h2 id="stock-order-title" className="text-sm font-bold">
-                        Pesanan terkait
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                        {variant.sku} · alokasi stok tercatat
-                    </p>
+        <ModalOverlay onBackdropClick={onClose}>
+            <section role="dialog" aria-modal="true" aria-labelledby="stock-order-title" className="w-full max-w-lg overflow-hidden text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between gap-4 border-b border-slate-200 p-4 dark:border-slate-700">
+                    <div>
+                        <h2 id="stock-order-title" className="finesheet-modal-title text-sm font-bold">
+                            Pesanan terkait
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500">
+                            {variant.sku} · alokasi stok tercatat
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className={control}
+                        onClick={onClose}
+                    >
+                        Tutup
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    className={control}
-                    onClick={() => dialog.current?.close()}
-                >
-                    Tutup
-                </button>
-            </div>
-            <div className="max-h-72 overflow-y-auto p-4 text-sm">
-                {error ? (
-                    <p role="alert" className="text-rose-600">
-                        {error}
-                    </p>
-                ) : !data ? (
-                    <p role="status">Memuat pesanan…</p>
-                ) : data.data.length ? (
-                    <ul className="divide-y divide-slate-100 dark:divide-slate-700">
-                        {data.data.map((order) => (
-                            <li
-                                key={order.id}
-                                className="flex justify-between gap-4 py-2"
-                            >
-                                <a
-                                    className="font-medium text-[#304674] hover:underline dark:text-blue-300"
-                                    href={`/orders/${order.id}`}
-                                    onClick={onClose}
+                <div className="max-h-72 overflow-y-auto p-4 text-sm">
+                    {error ? (
+                        <p role="alert" className="text-rose-600">
+                            {error}
+                        </p>
+                    ) : !data ? (
+                        <p role="status">Memuat pesanan…</p>
+                    ) : data.data.length ? (
+                        <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+                            {data.data.map((order) => (
+                                <li
+                                    key={order.id}
+                                    className="flex justify-between gap-4 py-2"
                                 >
-                                    {order.order_sn}
-                                </a>
-                                <span>{formatNumber(order.quantity)} unit</span>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <p>Belum ada alokasi aktif yang tercatat untuk SKU ini.</p>
-                )}
-            </div>
-            {data?.last_page > 1 && (
-                <div className="flex items-center justify-end gap-3 p-4 text-xs">
-                    <button
-                        className={control}
-                        disabled={page <= 1}
-                        onClick={() => setPage(page - 1)}
-                    >
-                        Sebelumnya
-                    </button>
-                    <span>
-                        {page} / {data.last_page}
-                    </span>
-                    <button
-                        className={control}
-                        disabled={page >= data.last_page}
-                        onClick={() => setPage(page + 1)}
-                    >
-                        Berikutnya
-                    </button>
+                                    <a
+                                        className="font-medium text-[#304674] hover:underline dark:text-blue-300"
+                                        href={`/orders/${order.id}`}
+                                        onClick={onClose}
+                                    >
+                                        {order.order_sn}
+                                    </a>
+                                    <span>{formatNumber(order.quantity)} unit</span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p>Belum ada alokasi aktif yang tercatat untuk SKU ini.</p>
+                    )}
                 </div>
-            )}
-        </dialog>
+                {data?.last_page > 1 && (
+                    <div className="flex items-center justify-end gap-3 p-4 text-xs">
+                        <button
+                            className={control}
+                            disabled={page <= 1}
+                            onClick={() => setPage(page - 1)}
+                        >
+                            Sebelumnya
+                        </button>
+                        <span>
+                            {page} / {data.last_page}
+                        </span>
+                        <button
+                            className={control}
+                            disabled={page >= data.last_page}
+                            onClick={() => setPage(page + 1)}
+                        >
+                            Berikutnya
+                        </button>
+                    </div>
+                )}
+            </section>
+        </ModalOverlay>
     );
 }
 

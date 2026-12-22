@@ -11,6 +11,7 @@ import AppLayout from "../../views/components/layouts/AppLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import BulkHppModal from "../components/BulkHppModal";
 import HppEditor from "../components/HppEditor";
+import MarketplaceVariantDetails from "../components/MarketplaceVariantDetails";
 import MasterProductPanel from "../components/MasterProductPanel";
 import SupplierAssignmentModal from "../components/SupplierAssignmentModal";
 import ManageSuppliersModal from "../../views/components/react/ManageSuppliersModal";
@@ -167,7 +168,7 @@ function SkeletonTable() {
 }
 
 function LimitDropdown({ value, onChange }) {
-    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah produk per halaman" icon={List} compact className="w-36" menuMinWidth={144} />;
+    return <FinesheetSelect value={value} onChange={onChange} options={[30, 50, 100].map((count) => ({ value: count, label: count + " / halaman" }))} ariaLabel="Jumlah produk per halaman" icon={List} compact className="w-48" menuMinWidth={144} />;
 }
 
 export default function ProductList() {
@@ -911,6 +912,8 @@ export default function ProductList() {
                                                                                                     )}
                                                                                                     {hasVariants && (
                                                                                                         <button
+                                                                                                            type="button"
+                                                                                                            aria-expanded={Boolean(expandedProducts[product.id])}
                                                                                                             onClick={() =>
                                                                                                                 toggleExpand(
                                                                                                                     product.id,
@@ -965,6 +968,8 @@ export default function ProductList() {
                                                                                                 {hasVariants && (
                                                                                                     <div className="mt-2 flex gap-2">
                                                                                                         <button
+                                                                                                            type="button"
+                                                                                                            aria-expanded={Boolean(expandedProducts[product.id])}
                                                                                                             onClick={() => toggleExpand(product.id)}
                                                                                                             className="flex items-center gap-1 text-[10px] bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-600 dark:text-slate-300 px-2 py-0.5 rounded transition-colors group/btn"
                                                                                                         >
@@ -1070,138 +1075,13 @@ export default function ProductList() {
                                                                                             </td>
                                                                                         </tr>
 
-                                                                                        {/* Expanded Variant Details */}
-                                                                                        {hasVariants &&
-                                                                                            expandedProducts[
-                                                                                            product
-                                                                                                .id
-                                                                                            ] && (
-                                                                                                <tr
-                                                                                                    key={`${product.id}-detail`}
-                                                                                                    className="bg-[#f3f4f8] dark:bg-[#2b3243]"
-                                                                                                >
-                                                                                                    <td
-                                                                                                        colSpan={
-                                                                                                            8
-                                                                                                        }
-                                                                                                        className="px-6 py-4"
-                                                                                                    >
-                                                                                                        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-3 sm:p-4">
-                                                                                                            <h4 className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">
-                                                                                                                Detail
-                                                                                                                Varian
-                                                                                                            </h4>
-
-                                                                                                            <div className="overflow-x-auto">
-                                                                                                                <table className="w-full text-left text-sm">
-                                                                                                                    <thead className="text-xs uppercase text-gray-400 dark:text-slate-500 border-b border-gray-100 dark:border-slate-700">
-                                                                                                                        <tr>
-                                                                                                                            <th scope="col" className="pb-3 w-16"></th>
-                                                                                                                            <th scope="col" className="pb-3 w-1/3">
-                                                                                                                                Varian
-                                                                                                                                /
-                                                                                                                                SKU
-                                                                                                                            </th>
-                                                                                                                            <th scope="col" className="pb-3 text-center">
-                                                                                                                                Stok
-                                                                                                                            </th>
-                                                                                                                            <th scope="col" className="pb-3">
-                                                                                                                                Harga
-                                                                                                                            </th>
-                                                                                                                            <th scope="col" className="pb-3 w-52">
-                                                                                                                                HPP
-                                                                                                                                (Modal)
-                                                                                                                            </th>
-                                                                                                                        </tr>
-                                                                                                                    </thead>
-                                                                                                                    <tbody className="divide-y divide-gray-50 dark:divide-slate-700/50">
-                                                                                                                        {variants.map(
-                                                                                                                            (
-                                                                                                                                variant,
-                                                                                                                            ) => (
-                                                                                                                                <tr
-                                                                                                                                    key={
-                                                                                                                                        variant.id
-                                                                                                                                    }
-                                                                                                                                    className="hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243] transition-colors"
-                                                                                                                                >
-                                                                                                                                    <td className="px-6 py-4 align-top w-32">
-                                                                                                                                        {product.image ||
-                                                                                                                                            variant.variant_image ? (
-                                                                                                                                            <img
-                                                                                                                                                src={
-                                                                                                                                                    variant.variant_image ||
-                                                                                                                                                    product.image
-                                                                                                                                                }
-                                                                                                                                                className="w-12 h-12 rounded-lg object-cover border border-gray-100 dark:border-slate-600 shadow-sm"
-                                                                                                                                                alt=""
-                                                                                                                                            />
-                                                                                                                                        ) : (
-                                                                                                                                            <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-slate-700 flex items-center justify-center">
-                                                                                                                                                <span className="material-symbols-rounded text-gray-300 dark:text-slate-500">
-                                                                                                                                                    image
-                                                                                                                                                </span>
-                                                                                                                                            </div>
-                                                                                                                                        )}
-                                                                                                                                    </td>
-                                                                                                                                    <td className="py-3 align-middle pr-4">
-                                                                                                                                        <div className="flex flex-col">
-                                                                                                                                            <span className="font-medium text-gray-700 dark:text-slate-300 text-md">
-                                                                                                                                                {variant.variant_name ||
-                                                                                                                                                    variant.model_name}
-                                                                                                                                            </span>
-                                                                                                                                            <span className="text-xs text-gray-400 dark:text-slate-500 font-mono mt-0.5">
-                                                                                                                                                Variant
-                                                                                                                                                SKU:{" "}
-                                                                                                                                                {variant.model_sku ||
-                                                                                                                                                    "-"}
-                                                                                                                                            </span>
-                                                                                                                                            <span className="text-xs text-gray-400 dark:text-slate-500 font-mono mt-0.5">
-                                                                                                                                                Variant
-                                                                                                                                                ID:{" "}
-                                                                                                                                                {variant.platform_variant_id ||
-                                                                                                                                                    "-"}
-                                                                                                                                            </span>
-                                                                                                                                        </div>
-                                                                                                                                    </td>
-                                                                                                                                    <td className="py-3 text-center">
-                                                                                                                                        <StockBadge
-                                                                                                                                            stock={
-                                                                                                                                                variant.stock
-                                                                                                                                            }
-                                                                                                                                        />
-                                                                                                                                    </td>
-                                                                                                                                    <td className="py-3 font-medium text-gray-700 dark:text-slate-300">
-                                                                                                                                        {formatRp(
-                                                                                                                                            variant.price,
-                                                                                                                                        )}
-                                                                                                                                    </td>
-                                                                                                                                    <td className="py-3">
-                                                                                                                                        <HppEditor
-                                                                                                                                            type="variant"
-                                                                                                                                            id={
-                                                                                                                                                variant.id
-                                                                                                                                            }
-                                                                                                                                            hpp={
-                                                                                                                                                variant.hpp
-                                                                                                                                            }
-                                                                                                                                            hppSource={variant.hpp_source}
-                                                                                                                                            onSave={() =>
-                                                                                                                                                fetchData()
-                                                                                                                                            }
-                                                                                                                                            align="left"
-                                                                                                                                        />
-                                                                                                                                    </td>
-                                                                                                                                </tr>
-                                                                                                                            ),
-                                                                                                                        )}
-                                                                                                                    </tbody>
-                                                                                                                </table>
-                                                                                                            </div>
-                                                                                                        </div>
-                                                                                                    </td>
-                                                                                                </tr>
-                                                                                            )}
+                                                                                        {hasVariants && expandedProducts[product.id] && (
+                                                                                            <tr className="bg-[#f3f4f8] dark:bg-[#2b3243]">
+                                                                                                <td colSpan={8} className="p-3 lg:p-4">
+                                                                                                    <MarketplaceVariantDetails product={product} onSave={() => fetchData()} />
+                                                                                                </td>
+                                                                                            </tr>
+                                                                                        )}
                                                                                     </Fragment>
                                                                                 );
                                                                             },
@@ -1474,6 +1354,8 @@ export default function ProductList() {
                                                                                             </div>
                                                                                         ) : (
                                                                                             <button
+                                                                                                type="button"
+                                                                                                aria-expanded={Boolean(expandedProducts[product.id])}
                                                                                                 onClick={() =>
                                                                                                     toggleExpand(
                                                                                                         product.id,
@@ -1499,76 +1381,11 @@ export default function ProductList() {
                                                                                     </div>
                                                                                 </div>
 
-                                                                                {/* Expanded Variants (Mobile) */}
-                                                                                {product
-                                                                                    .variants
-                                                                                    ?.length >
-                                                                                    0 &&
-                                                                                    expandedProducts[
-                                                                                    product
-                                                                                        .id
-                                                                                    ] && (
-                                                                                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-700 space-y-3 bg-gray-50 dark:bg-slate-900/50 -mx-4 px-4 pb-2">
-                                                                                            {product.variants.map(
-                                                                                                (
-                                                                                                    variant,
-                                                                                                ) => (
-                                                                                                    <div
-                                                                                                        key={
-                                                                                                            variant.id
-                                                                                                        }
-                                                                                                        className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-gray-200 dark:border-slate-700 shadow-sm flex gap-3"
-                                                                                                    >
-                                                                                                        <div className="flex-1">
-                                                                                                            <div className="flex justify-between items-start mb-2">
-                                                                                                                <div>
-                                                                                                                    <p className="text-xs font-bold text-gray-700 dark:text-slate-200">
-                                                                                                                        {variant.variant_name ||
-                                                                                                                            variant.model_name}
-                                                                                                                    </p>
-                                                                                                                    <p className="text-[10px] text-gray-400 dark:text-slate-500 font-mono">
-                                                                                                                        {
-                                                                                                                            variant.model_sku
-                                                                                                                        }
-                                                                                                                    </p>
-                                                                                                                </div>
-                                                                                                                <span
-                                                                                                                    className={`text-[10px] px-2 py-0.5 rounded ${variant.stock > 0 ? "text-[#304674] dark:text-[#dbeaf8]" : "text-rose-700 dark:text-rose-300"}`}
-                                                                                                                >
-                                                                                                                    Stok:{" "}
-                                                                                                                    {
-                                                                                                                        variant.stock
-                                                                                                                    }
-                                                                                                                </span>
-                                                                                                            </div>
-                                                                                                            <div className="flex items-center justify-between">
-                                                                                                                <span className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                                                                                                                    {formatRp(
-                                                                                                                        variant.price,
-                                                                                                                    )}
-                                                                                                                </span>
-                                                                                                                <div className="w-1/2 flex justify-end">
-                                                                                                                    <HppEditor
-                                                                                                                        type="variant"
-                                                                                                                        id={
-                                                                                                                            variant.id
-                                                                                                                        }
-                                                                                                                        hpp={
-                                                                                                                            variant.hpp
-                                                                                                                        }
-                                                                                                                        hppSource={variant.hpp_source}
-                                                                                                                        onSave={() =>
-                                                                                                                            fetchData()
-                                                                                                                        }
-                                                                                                                    />
-                                                                                                                </div>
-                                                                                                            </div>
-                                                                                                        </div>
-                                                                                                    </div>
-                                                                                                ),
-                                                                                            )}
-                                                                                        </div>
-                                                                                    )}
+                                                                                {product.variants?.length > 0 && expandedProducts[product.id] && (
+                                                                                    <div className="mt-3">
+                                                                                        <MarketplaceVariantDetails product={product} onSave={() => fetchData()} />
+                                                                                    </div>
+                                                                                )}
                                                                             </div>
                                                                         );
                                                                     },

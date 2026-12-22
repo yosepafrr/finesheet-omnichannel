@@ -597,13 +597,11 @@ export default function PayableRekap() {
     const [orderSearch, setOrderSearch] = useState('');
     const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
     const [returnSearch, setReturnSearch] = useState('');
-    const [isPeriodDropdownOpen, setIsPeriodDropdownOpen] = useState(false);
     const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
     const [isDownloadOpen, setIsDownloadOpen] = useState(false);
     const [isActionDropdownOpen, setIsActionDropdownOpen] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
 
-    const periodDropdownRef = useRef(null);
     const statusDropdownRef = useRef(null);
     const downloadDropdownRef = useRef(null);
     const actionDropdownRef = useRef(null);
@@ -1073,9 +1071,6 @@ export default function PayableRekap() {
         function handleClickOutside(event) {
             if (supplierDropdownRef.current && !supplierDropdownRef.current.contains(event.target)) {
                 setIsSupplierDropdownOpen(false);
-            }
-            if (periodDropdownRef.current && !periodDropdownRef.current.contains(event.target)) {
-                setIsPeriodDropdownOpen(false);
             }
             if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target)) {
                 setIsStatusDropdownOpen(false);
@@ -2040,69 +2035,23 @@ export default function PayableRekap() {
                             )}
 
 
-                            {/* Custom Period Dropdown (Identical to Store Dropdown in OrderList) */}
                             {isSingleSupplier && (
-                            <div className="relative w-full sm:w-64" ref={periodDropdownRef}>
-                                <button
-                                    type="button"
-                                    aria-expanded={isPeriodDropdownOpen}
-                                    aria-label="Pilih periode supplier"
-                                    onClick={() => setIsPeriodDropdownOpen(!isPeriodDropdownOpen)}
-                                    className={`${payableSelect} ${payableFocus}`}
-                                >
-                                    <span className="truncate pr-2 font-medium">
-                                        {periods.find(p => p.id == selectedPeriodId)?.name || (periods.length === 0 ? "Belum ada periode" : "Pilih Periode")}
-                                    </span>
-                                    <ChevronDown
-                                        className={`w-4 h-4 text-gray-400 dark:text-slate-500 transition-transform duration-300 ${isPeriodDropdownOpen ? "rotate-180" : ""
-                                            }`}
-                                    />
-                                </button>
-
-                                <AnimatePresence>
-                                    {isPeriodDropdownOpen && (
-                                        <motion.div
-                                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                                            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                            transition={{ duration: 0.2, ease: "easeOut" }}
-                                            className="absolute right-0 md:left-0 mt-2 w-full max-w-[calc(100vw-4rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-50 origin-top"
-                                        >
-                                            <div className="max-h-64 overflow-y-auto p-2">
-                                                {periods.length === 0 && (
-                                                    <div className="p-3 text-center text-xs text-slate-400">Belum ada periode</div>
-                                                )}
-                                                {periods.map((period) => (
-                                                    <button
-                                                        key={period.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setSelectedPeriodId(period.id);
-                                                            setIsPeriodDropdownOpen(false);
-                                                        }}
-                                                        className={`w-full flex items-center justify-between text-left px-3 py-2.5 mt-1 text-sm font-medium rounded-xl transition-colors ${selectedPeriodId == period.id
-                                                            ? "bg-[#304674] text-white dark:bg-[#334b79]"
-                                                            : "text-gray-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                                            }`}
-                                                    >
-                                                        <span className="truncate">{period.name}</span>
-                                                        {period.event_count !== undefined && (
-                                                            <span
-                                                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${selectedPeriodId == period.id
-                                                                    ? "bg-white/20 text-white"
-                                                                    : "bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400"
-                                                                    }`}
-                                                            >
-                                                                {period.event_count} orders
-                                                            </span>
-                                                        )}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
+                                <FinesheetSelect
+                                    ariaLabel="Pilih periode supplier"
+                                    placeholder={periods.length ? "Pilih periode" : "Belum ada periode"}
+                                    value={selectedPeriodId}
+                                    onChange={setSelectedPeriodId}
+                                    options={periods.map((period) => ({
+                                        value: period.id,
+                                        label: period.name,
+                                        detail: period.event_count == null ? undefined : `${Number(period.event_count).toLocaleString("id-ID")} pesanan`,
+                                    }))}
+                                    className="w-full max-w-full sm:w-[23rem]"
+                                    menuMinWidth={440}
+                                    icon="date_range"
+                                    showOptionIcons={false}
+                                    wrapLabels
+                                />
                             )}
 
                             {/* Minimalist PAID Badge */}
@@ -3059,7 +3008,7 @@ export default function PayableRekap() {
                     {isConfigModalOpen && (
                         <ModalOverlay onBackdropClick={() => setIsConfigModalOpen(false)}>
                             <motion.div role="dialog" aria-modal="true" aria-label="Atur Periode Pertama" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
-                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Atur Periode Pertama</h2>
+                                <h2 className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Atur Periode Pertama</h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
                                     Tentukan tanggal mulai dan durasi untuk {suppliers.find(supplier => supplier.id === activeSupplierId)?.name || 'supplier ini'}. Periode berikutnya akan dibuat otomatis.
                                 </p>
@@ -3143,7 +3092,7 @@ export default function PayableRekap() {
                                             placeholder={configForm.period_type === 'months' ? 'Jumlah bulan per periode' : 'Jumlah hari per periode'}
                                         />
                                     </div>
-                                    <div className="flex gap-3 pt-4">
+                                    <div className="finesheet-modal-actions flex gap-3 pt-4">
                                         <button type="button" onClick={() => setIsConfigModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                         <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Mulai &amp; Sinkronkan</button>
                                     </div>
@@ -3244,7 +3193,7 @@ export default function PayableRekap() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex gap-3 pt-5">
+                                        <div className="finesheet-modal-actions flex gap-3 pt-5">
                                             <button type="button" onClick={() => { setIsSettingsModalOpen(false); setSettingsDurationConfirm(false); }} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                             <button type="button" onClick={() => setSettingsDurationConfirm(true)} className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Lanjutkan</button>
                                         </div>
@@ -3255,7 +3204,7 @@ export default function PayableRekap() {
                                         <div className="w-14 h-14 rounded-full bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center mx-auto mb-4">
                                             <AlertTriangle className="w-7 h-7 text-amber-500" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Konfirmasi Perubahan Durasi</h3>
+                                        <h3 className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Konfirmasi Perubahan Durasi</h3>
                                         <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">
                                             Pola periode akan diubah menjadi <strong>
                                                 {settingsForm.period_type === 'months'
@@ -3268,7 +3217,7 @@ export default function PayableRekap() {
                                                 ? 'Perubahan akan diterapkan setelah periode yang sedang berjalan selesai.'
                                                 : '⚠ Perubahan ini akan menghapus semua periode otomatis dan menyinkronisasi ulang semua data. Proses ini tidak dapat dibatalkan.'}
                                         </p>
-                                        <div className="flex gap-3">
+                                        <div className="finesheet-modal-actions flex gap-3">
                                             <button type="button" onClick={() => setSettingsDurationConfirm(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Kembali</button>
                                             <button type="button" onClick={handleSaveDuration} disabled={isSettingsSaving} className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">
                                                 {isSettingsSaving ? 'Menyimpan...' : 'Ya, Terapkan'}
@@ -3284,7 +3233,7 @@ export default function PayableRekap() {
                     {isManualPeriodOpen && (
                         <ModalOverlay onBackdropClick={() => setIsManualPeriodOpen(false)}>
                             <motion.div role="dialog" aria-modal="true" aria-label="Buat Periode Manual" initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
-                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Buat Periode Manual</h2>
+                                <h2 className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-1">Buat Periode Manual</h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Periode ini tidak akan terpengaruh oleh sistem otomatis.</p>
                                 <form onSubmit={handleCreateManualPeriod} className="space-y-4">
                                     <div>
@@ -3308,7 +3257,7 @@ export default function PayableRekap() {
                                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#6b92b2]/50" />
                                         </div>
                                     </div>
-                                    <div className="flex gap-3 pt-2">
+                                    <div className="finesheet-modal-actions flex gap-3 pt-2">
                                         <button type="button" onClick={() => setIsManualPeriodOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                         <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Buat Periode</button>
                                     </div>
@@ -3332,7 +3281,7 @@ export default function PayableRekap() {
                                             <ArrowLeftRight className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                                         </div>
                                         <div>
-                                            <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
+                                            <h2 className="finesheet-modal-title text-base font-bold text-[#304674] dark:text-[#dbeaf8]">
                                                 {selectedEventIds.length > 1 ? 'Pindahkan Event Massal' : 'Pindahkan Event'}
                                             </h2>
                                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -3378,7 +3327,7 @@ export default function PayableRekap() {
                                     />
                                 </div>
 
-                                <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700/50 dark:bg-slate-800/60">
+                                <div className="finesheet-modal-actions finesheet-modal-footer flex gap-3 border-t border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700/50 dark:bg-slate-800/60">
                                     <button
                                         type="button"
                                         onClick={closeQuickReassign}
@@ -3420,7 +3369,7 @@ export default function PayableRekap() {
                                             <ArrowLeftRight className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                                         </div>
                                         <div>
-                                            <h2 className="text-base font-bold text-[#304674] dark:text-[#dbeaf8]">Pindahkan Event</h2>
+                                            <h2 className="finesheet-modal-title text-base font-bold text-[#304674] dark:text-[#dbeaf8]">Pindahkan Event</h2>
                                             <p className="text-xs text-slate-500">Cari event, lalu pilih pindah periode atau supplier</p>
                                         </div>
                                     </div>
@@ -3564,7 +3513,7 @@ export default function PayableRekap() {
                                 <div className="w-14 h-14 bg-amber-100 dark:bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <ArrowLeftRight className="w-7 h-7 text-amber-500" />
                                 </div>
-                                <h3 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Pastikan Pemindahan</h3>
+                                <h3 className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Pastikan Pemindahan</h3>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
                                     <strong>{selectedEventIds.length} event</strong> akan dipindahkan {reassignMode === 'supplier' ? 'ke supplier dan periode:' : 'ke periode:'}
                                 </p>
@@ -3577,7 +3526,7 @@ export default function PayableRekap() {
                                     {(reassignMode === 'supplier' ? reassignSupplierPeriods : periods).find(p => p.id == reassignTargetPeriodId)?.name || 'Periode tujuan'}
                                 </p>
                                 <p className="text-xs text-slate-400 mb-5">Event dengan kombinasi Order ID + Tipe yang sudah ada di periode tujuan akan dilewati secara otomatis.</p>
-                                <div className="flex gap-3">
+                                <div className="finesheet-modal-actions flex gap-3">
                                     <button type="button" onClick={() => setReassignConfirmOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Kembali</button>
                                     <button type="button" onClick={handleConfirmReassign} disabled={isReassigning} className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-amber-500/30">
                                         {isReassigning ? 'Memindahkan...' : 'Ya, Pindahkan'}
@@ -3590,7 +3539,7 @@ export default function PayableRekap() {
                     {isPaymentModalOpen && (
                         <ModalOverlay onBackdropClick={() => setIsPaymentModalOpen(false)}>
                             <motion.div role="dialog" aria-modal="true" aria-label={editingPaymentId ? "Edit Hutang Supplier" : "Tambah Hutang Supplier"} initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl p-4 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 sm:p-6 overflow-hidden">
-                                <h2 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-4">{editingPaymentId ? 'Edit Hutang Supplier' : 'Tambah Hutang Supplier'}</h2>
+                                <h2 className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8] mb-4">{editingPaymentId ? 'Edit Hutang Supplier' : 'Tambah Hutang Supplier'}</h2>
                                 <form onSubmit={handleSavePayment} className="space-y-4">
                                     {suppliers.length > 1 && (
                                         <div>
@@ -3651,7 +3600,7 @@ export default function PayableRekap() {
                                             placeholder="Contoh: Pinjaman uang"
                                         />
                                     </div>
-                                    <div className="flex gap-3 pt-4">
+                                    <div className="finesheet-modal-actions flex gap-3 pt-4">
                                         <button type="button" onClick={() => setIsPaymentModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                         <button type="submit" className="flex-1 py-2.5 bg-[#304674] hover:bg-[#304674] text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/30">Simpan</button>
                                     </div>
@@ -3666,11 +3615,11 @@ export default function PayableRekap() {
                                 <div className="w-16 h-16 bg-rose-100 dark:bg-rose-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <Trash2 className="w-8 h-8 text-rose-500" />
                                 </div>
-                                <h2 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Periode?</h2>
+                                <h2 className="finesheet-modal-title text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Periode?</h2>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
                                     Apakah Anda yakin ingin menghapus periode ini? Semua data transaksi dan catatan hutang supplier yang ada di dalamnya akan ikut terhapus. Tindakan ini tidak dapat dibatalkan.
                                 </p>
-                                <div className="flex gap-3">
+                                <div className="finesheet-modal-actions flex gap-3">
                                     <button type="button" onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                     <button onClick={handleDeletePeriod} className="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-rose-500/30">Ya, Hapus</button>
                                 </div>
@@ -3684,11 +3633,11 @@ export default function PayableRekap() {
                                 <div className="w-16 h-16 bg-rose-100 dark:bg-rose-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <Trash2 className="w-8 h-8 text-rose-500" />
                                 </div>
-                                <h2 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Hutang Supplier?</h2>
+                                <h2 className="finesheet-modal-title text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">Hapus Hutang Supplier?</h2>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
                                     Apakah Anda yakin ingin menghapus data hutang sebesar <strong className="text-slate-700 dark:text-slate-300">{formatCurrency(paymentToDelete.amount)}</strong>? Tindakan ini tidak dapat dibatalkan.
                                 </p>
-                                <div className="flex gap-3">
+                                <div className="finesheet-modal-actions flex gap-3">
                                     <button type="button" onClick={() => setPaymentToDelete(null)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                     <button onClick={handleDeletePayment} disabled={isDeletingPayment} className="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-rose-500/30">
                                         {isDeletingPayment ? 'Menghapus...' : 'Ya, Hapus'}
@@ -3731,7 +3680,7 @@ export default function PayableRekap() {
                     {isPaymentStatusModalOpen && (
                         <ModalOverlay onBackdropClick={() => setIsPaymentStatusModalOpen(false)} confirmation>
                             <motion.div role="dialog" aria-modal="true" aria-label="Status Pelunasan" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl relative z-10 border border-slate-200 dark:border-slate-700">
-                                <h3 className="text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">
+                                <h3 className="finesheet-modal-title text-xl font-bold text-[#304674] dark:text-[#dbeaf8] mb-2">
                                     {targetPaymentStatus === 'PAID' ? 'Tandai Periode Lunas?' : 'Batal Tandai Lunas?'}
                                 </h3>
                                 <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
@@ -3739,7 +3688,7 @@ export default function PayableRekap() {
                                         ? 'Apakah Anda yakin ingin menandai periode ini sebagai Lunas? Semua tagihan di dalamnya dianggap telah selesai dibayar.' 
                                         : 'Apakah Anda yakin ingin mengembalikan status periode ini menjadi Belum Lunas?'}
                                 </p>
-                                <div className="flex gap-3">
+                                <div className="finesheet-modal-actions flex gap-3">
                                     <button type="button" onClick={() => setIsPaymentStatusModalOpen(false)} className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold transition-colors">Batal</button>
                                     <button 
                                         onClick={handleUpdatePaymentStatus} 

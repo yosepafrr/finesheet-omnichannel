@@ -1,7 +1,7 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, LoaderCircle, PackagePlus, X } from "lucide-react";
-import React, { useEffect, useMemo } from "react";
-import { createPortal } from "react-dom";
+import React, { useMemo } from "react";
 
 export function marketplaceMasterEntries(product) {
     if (product?.listing_status !== "active") return [];
@@ -37,36 +37,12 @@ export default function MarketplaceConversionModal({
         };
     }, [products]);
 
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const previousOverflow = document.body.style.overflow;
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape" && !isSaving) onClose();
-        };
-        document.body.style.overflow = "hidden";
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [isOpen, isSaving, onClose]);
-
     if (typeof document === "undefined") return null;
 
-    return createPortal(
+    return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
-                    <motion.button
-                        type="button"
-                        aria-label="Tutup modal"
-                        className="absolute inset-0 cursor-default"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={() => !isSaving && onClose()}
-                    />
+                <ModalOverlay onBackdropClick={() => !isSaving && onClose()}>
                     <motion.div
                         role="dialog"
                         aria-modal="true"
@@ -84,7 +60,7 @@ export default function MarketplaceConversionModal({
                                 <div className="min-w-0">
                                     <h2
                                         id="marketplace-conversion-title"
-                                        className="text-base font-bold text-slate-900 dark:text-white"
+                                        className="finesheet-modal-title text-base font-bold text-slate-900 dark:text-white"
                                     >
                                         Konversi ke Produk Master
                                     </h2>
@@ -146,7 +122,7 @@ export default function MarketplaceConversionModal({
                             )}
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
+                        <div className="finesheet-modal-actions finesheet-modal-footer flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
                             <button
                                 type="button"
                                 disabled={isSaving}
@@ -170,9 +146,8 @@ export default function MarketplaceConversionModal({
                             </button>
                         </div>
                     </motion.div>
-                </div>
+                </ModalOverlay>
             )}
-        </AnimatePresence>,
-        document.body,
+        </AnimatePresence>
     );
 }

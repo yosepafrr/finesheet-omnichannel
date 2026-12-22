@@ -1,5 +1,5 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import HppEditor from './HppEditor';
@@ -109,22 +109,22 @@ export default function BulkHppModal({ isOpen, onClose, product, onSave }) {
         }
     };
 
-    return createPortal(
+    return (
         <AnimatePresence>
             {isOpen && product && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                <motion.div
+                <ModalOverlay onBackdropClick={() => !isSaving && onClose()}>
+                <motion.div role="dialog" aria-modal="true" aria-label="Edit HPP massal"
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"
+                    className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90dvh]"
                 >
                     {/* Header */}
                     <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900/30">
-                        <h2 className="text-lg font-bold text-gray-800 dark:text-white">
+                        <h2 className="finesheet-modal-title text-lg font-bold text-gray-800 dark:text-white">
                             Edit HPP Massal - {product.product_name}
                         </h2>
-                        <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
+                        <button type="button" onClick={onClose} disabled={isSaving} aria-label="Tutup" className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
                             <span className="material-symbols-rounded">close</span>
                         </button>
                     </div>
@@ -172,7 +172,7 @@ export default function BulkHppModal({ isOpen, onClose, product, onSave }) {
                                                                 const parts = nameStr.split(/,|\s+-\s+/).map(s => s.trim());
                                                                 return parts[tIdx] === opt;
                                                             }).map(v => v.id);
-                                                            
+
                                                             const isChecked = matchingVariants.length > 0 && matchingVariants.every(id => selectedVariants.includes(id));
                                                             const isIndeterminate = matchingVariants.some(id => selectedVariants.includes(id)) && !isChecked;
 
@@ -273,9 +273,8 @@ export default function BulkHppModal({ isOpen, onClose, product, onSave }) {
                         </div>
                     </div>
                 </motion.div>
-                </div>
+                </ModalOverlay>
             )}
-        </AnimatePresence>,
-        document.body
+        </AnimatePresence>
     );
 }

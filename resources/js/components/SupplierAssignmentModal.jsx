@@ -1,6 +1,6 @@
+import ModalOverlay from "@/components/ui/ModalOverlay";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import SupplierSelect from "./SupplierSelect";
 
 export default function SupplierAssignmentModal({
@@ -23,21 +23,6 @@ export default function SupplierAssignmentModal({
         setError("");
     }, [currentSupplierId, isOpen]);
 
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const previousOverflow = document.body.style.overflow;
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape" && !saving) onClose();
-        };
-        document.body.style.overflow = "hidden";
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [isOpen, onClose, saving]);
-
     const submit = async (event) => {
         event.preventDefault();
         setSaving(true);
@@ -56,20 +41,11 @@ export default function SupplierAssignmentModal({
         }
     };
 
-    return createPortal(
+    return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
-                    <motion.button
-                        type="button"
-                        aria-label="Tutup modal"
-                        className="absolute inset-0 cursor-default"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={() => !saving && onClose()}
-                    />
-                    <motion.form
+                <ModalOverlay onBackdropClick={() => !saving && onClose()}>
+                    <motion.form role="dialog" aria-modal="true" aria-label="Atur supplier"
                         onSubmit={submit}
                         initial={{ opacity: 0, y: 12, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -82,7 +58,7 @@ export default function SupplierAssignmentModal({
                                     <span className="material-symbols-rounded">local_shipping</span>
                                 </span>
                                 <div className="min-w-0">
-                                    <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">{title || "Atur supplier"}</h2>
+                                    <h2 className="finesheet-modal-title truncate text-base font-bold text-slate-900 dark:text-white">{title || "Atur supplier"}</h2>
                                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Berlaku untuk {itemCount} produk terpilih.</p>
                                 </div>
                             </div>
@@ -106,7 +82,7 @@ export default function SupplierAssignmentModal({
                             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
+                        <div className="finesheet-modal-actions finesheet-modal-footer flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-900/40">
                             <button type="button" disabled={saving} onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Batal</button>
                             <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#304674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243558] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-700">
                                 <span className={`material-symbols-rounded text-lg ${saving ? "animate-spin" : ""}`}>{saving ? "progress_activity" : "save"}</span>
@@ -114,9 +90,8 @@ export default function SupplierAssignmentModal({
                             </button>
                         </div>
                     </motion.form>
-                </div>
+                </ModalOverlay>
             )}
-        </AnimatePresence>,
-        document.body,
+        </AnimatePresence>
     );
 }

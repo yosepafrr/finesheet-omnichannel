@@ -3,6 +3,10 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ModalPortalContext } from "@/components/ui/ModalOverlay";
 
+function focusSearch(input) {
+    input?.focus({ preventScroll: true });
+}
+
 export default function SupplierSelect({
     value = "",
     onChange,
@@ -73,23 +77,32 @@ export default function SupplierSelect({
             }
         };
         const handleEscape = (event) => {
-            if (event.key === "Escape") setOpen(false);
+            if (event.key === "Escape") {
+                event.preventDefault();
+                setOpen(false);
+                buttonRef.current?.focus({ preventScroll: true });
+            }
         };
-        const closeOnScroll = (event) => {
+        const updateOnScroll = (event) => {
             if (panelRef.current?.contains(event.target)) return;
-            setOpen(false);
+            const rect = buttonRef.current?.getBoundingClientRect();
+            if (!rect || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+                setOpen(false);
+            } else {
+                updatePosition();
+            }
         };
 
         document.addEventListener("mousedown", handlePointerDown);
         document.addEventListener("keydown", handleEscape);
         window.addEventListener("resize", updatePosition);
-        window.addEventListener("scroll", closeOnScroll, true);
+        window.addEventListener("scroll", updateOnScroll, true);
 
         return () => {
             document.removeEventListener("mousedown", handlePointerDown);
             document.removeEventListener("keydown", handleEscape);
             window.removeEventListener("resize", updatePosition);
-            window.removeEventListener("scroll", closeOnScroll, true);
+            window.removeEventListener("scroll", updateOnScroll, true);
         };
     }, [open]);
 
@@ -155,7 +168,7 @@ export default function SupplierSelect({
                         <div className="flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-slate-500 ring-1 ring-inset ring-slate-200 focus-within:ring-[#304674] dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
                             <Search className="h-4 w-4 shrink-0" />
                             <input
-                                autoFocus
+                                ref={focusSearch}
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Cari supplier..."

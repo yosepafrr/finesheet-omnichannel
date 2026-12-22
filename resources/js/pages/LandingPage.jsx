@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import ModalOverlay from "@/components/ui/ModalOverlay";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import {
     Activity,
@@ -155,7 +156,7 @@ export default function LandingPage() {
     const profileLabel = access.is_owner_mode
         ? access.display_name?.trim().split(/\s+/)[0]
         : null;
-    const logoutDialog = useRef(null);
+    const [logoutOpen, setLogoutOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
 
     usePublicPageMetadata({
@@ -230,9 +231,7 @@ export default function LandingPage() {
                                 </a>
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        logoutDialog.current?.showModal()
-                                    }
+                                    onClick={() => setLogoutOpen(true)}
                                     className={secondary}
                                     aria-label="Keluar dari akun"
                                 >
@@ -579,43 +578,38 @@ export default function LandingPage() {
                 </div>
             </footer>
 
-            {authUser && (
-                <dialog
-                    ref={logoutDialog}
-                    onCancel={(event) => {
-                        if (signingOut) event.preventDefault();
-                    }}
-                    aria-labelledby="landing-logout-title"
-                    className="w-[calc(100%-2rem)] max-w-sm rounded-xl border border-[#dce4ee] bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                    <h2 id="landing-logout-title" className="text-lg font-bold">
-                        Keluar dari Finesheet?
-                    </h2>
-                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                        Anda dapat masuk kembali untuk melanjutkan pekerjaan.
-                    </p>
-                    <form
-                        method="dialog"
-                        className="mt-5 flex flex-wrap justify-end gap-2"
-                    >
-                        <button
-                            type="submit"
-                            disabled={signingOut}
-                            className={secondary}
-                            autoFocus
+            {authUser && logoutOpen && (
+                <ModalOverlay confirmation onBackdropClick={() => !signingOut && setLogoutOpen(false)}>
+                    <section role="alertdialog" aria-modal="true" aria-labelledby="landing-logout-title" className="w-full max-w-sm p-6 text-slate-900 dark:text-slate-100">
+                        <h2 id="landing-logout-title" className="finesheet-modal-title text-lg font-bold">
+                            Keluar dari Finesheet?
+                        </h2>
+                        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                            Anda dapat masuk kembali untuk melanjutkan pekerjaan.
+                        </p>
+                        <div
+                            className="finesheet-modal-actions mt-5 flex flex-wrap justify-end gap-2"
                         >
-                            Batal
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleLogout}
-                            disabled={signingOut}
-                            className={primary + " disabled:opacity-60"}
-                        >
-                            {signingOut ? "Memproses..." : "Keluar"}
-                        </button>
-                    </form>
-                </dialog>
+                            <button
+                                type="button"
+                                onClick={() => setLogoutOpen(false)}
+                                disabled={signingOut}
+                                className={secondary}
+                                autoFocus
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                disabled={signingOut}
+                                className={primary + " disabled:opacity-60"}
+                            >
+                                {signingOut ? "Memproses..." : "Keluar"}
+                            </button>
+                        </div>
+                    </section>
+                </ModalOverlay>
             )}
         </div>
     );

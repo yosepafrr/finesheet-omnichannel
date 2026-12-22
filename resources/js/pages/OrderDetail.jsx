@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
+import { ArrowLeft, WalletCards } from "lucide-react";
+import DashboardMetricCard from "@/components/ui/DashboardMetricCard";
 import AppLayout from "../../views/components/layouts/AppLayout";
 import { useAccess } from "@/contexts/AccessContext";
 import { navigate } from "@/navigation";
+
+const detailPanel = "min-w-0 rounded-2xl border border-[#dce0e9] bg-white dark:border-[#434b5f] dark:bg-slate-800";
+const detailHeading = "flex items-center gap-2 text-sm font-bold text-[#304674] dark:text-[#dbeaf8]";
+const detailFocus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]";
 
 function formatRp(n) {
     return "Rp " + Number(n || 0).toLocaleString("id-ID");
@@ -77,19 +83,13 @@ function StatusBadge({ status, platform }) {
         isReturn = STATUS_CONFIG_SHOPEE[status].isReturn || false;
     }
 
-    if (isReturn || status === "TO_RETURN") {
-        return (
-            <span className="text-xs font-bold text-red-600 dark:text-red-400">
-                {label}
-            </span>
-        );
-    }
+    const tone = isReturn || ["TO_RETURN", "CANCEL", "CANCELLED"].includes(status)
+        ? "bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300"
+        : ["DELIVERED", "COMPLETED"].includes(status)
+            ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+            : "bg-[#eff4f8] text-[#304674] dark:bg-[#263649] dark:text-[#dbeaf8]";
 
-    return (
-        <span className="text-xs font-bold text-gray-700 dark:text-gray-400">
-            {label}
-        </span>
-    );
+    return <span className={`rounded-sm px-1.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>;
 }
 
 const RETURN_LABELS = {
@@ -111,7 +111,7 @@ const RETURN_LABELS = {
 function ReturnStatusBadge({ status, platformStatus }) {
     const label = RETURN_LABELS[status] || RETURN_LABELS[platformStatus] || platformStatus || status || "Pengembalian";
     return (
-        <span className="text-xs font-bold text-red-600 dark:text-red-400">
+        <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
             {label}
         </span>
     );
@@ -170,9 +170,9 @@ export default function OrderDetail({ routeParams }) {
     if (loading) {
         return (
             <AppLayout>
-                <div className="w-full space-y-6 pb-20 animate-pulse">
+                <div className="w-full space-y-4 sm:space-y-5 animate-pulse">
                     {/* Header Skeleton */}
-                    <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700">
+                    <div className={detailPanel + " p-4 sm:p-5"}>
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                             <div className="space-y-3">
                                 <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-24"></div>
@@ -228,16 +228,23 @@ export default function OrderDetail({ routeParams }) {
     if (!order) {
         return (
             <AppLayout>
-                <div className="text-center py-20">
-                    <p className="text-xl text-gray-500">Order not found</p>
-                    <a href="/orders" className="text-blue-500 hover:underline mt-4 inline-block">Back to Orders</a>
+                <div className={detailPanel + " px-5 py-12 text-center"}>
+                    <h1 className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8]">Pesanan tidak ditemukan</h1>
+                    <a href="/orders" className={`mt-3 inline-block rounded-sm text-sm font-semibold text-[#476796] hover:underline dark:text-[#b9d3e8] ${detailFocus}`}>Kembali ke Daftar Pesanan</a>
                 </div>
             </AppLayout>
         );
     }
 
     const returns = order.returns || [];
-    const packages = order.packages || [];
+    const recordedPackages = order.packages || [];
+    const isOrderLevelTracking = (pkg) => String(pkg.package_id) === String(order.order_sn);
+    const packages = recordedPackages.filter((pkg) => !isOrderLevelTracking(pkg)
+        || ["tracking_number", "logistics_status", "normalized_logistics_status", "failed_at"].some((key) => (
+            pkg[key] != null && String(pkg[key]).trim() !== "" && String(pkg[key]).trim() !== "-"
+        ))
+        || pkg.history?.length > 0);
+    const packageCount = packages.filter((pkg) => !isOrderLevelTracking(pkg)).length;
     const failedPackages = packages.filter(
         (pkg) => pkg.normalized_logistics_status === "DELIVERY_FAILED"
     );
@@ -263,129 +270,95 @@ export default function OrderDetail({ routeParams }) {
 
     return (
         <AppLayout>
-            <div className="w-full space-y-6 pb-20">
-                {/* 1. Order Header */}
-                <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                            <div className="flex items-center gap-3 mb-2 flex-wrap">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (window.history.length > 1) {
-                                            window.history.back();
-                                        } else {
-                                            navigate("/orders");
-                                        }
-                                    }}
-                                    className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 transition-colors cursor-pointer flex items-center justify-center"
-                                    title="Kembali ke Daftar Pesanan"
-                                >
-                                    <span className="material-symbols-rounded">arrow_back</span>
-                                </button>
-                                <h1 className="text-2xl font-bold text-gray-900 dark:text-white font-mono break-all">
-                                    {order.order_sn}
-                                </h1>
-                                <StatusBadge status={order.order_status} platform={order.platform} />
-                                {order.returns && order.returns.length > 0 && (
-                                    <ReturnStatusBadge 
-                                        status={order.returns[0].normalized_status} 
-                                        platformStatus={order.returns[0].platform_status} 
-                                    />
-                                )}
-                                <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
-                                    {order.platform}
+            <div className="w-full space-y-4 sm:space-y-5">
+                <header className={`${detailPanel} grid items-center gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]`}>
+                    <div className="min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (window.history.length > 1) {
+                                    window.history.back();
+                                } else {
+                                    navigate("/orders");
+                                }
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-semibold text-[#476796] hover:text-[#304674] dark:text-[#b9d3e8] dark:hover:text-[#dbeaf8] ${detailFocus}`}
+                        >
+                            <ArrowLeft size={15} aria-hidden="true" /> Daftar Pesanan
+                        </button>
+                        <h1 className="mt-2 break-words font-mono text-xl font-bold text-[#304674] [overflow-wrap:anywhere] sm:text-2xl dark:text-[#dbeaf8]">{order.order_sn}</h1>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                            <StatusBadge status={order.order_status} platform={order.platform} />
+                            {order.returns?.length > 0 && (
+                                <ReturnStatusBadge status={order.returns[0].normalized_status} platformStatus={order.returns[0].platform_status} />
+                            )}
+                            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">{order.platform === "Tiktokshop" ? "TikTok Shop" : order.platform}</span>
+                            {financialBreakdown.is_affiliate && (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#604d37] dark:text-[#f2e6d3]">
+                                    <span className="material-symbols-rounded text-sm" aria-hidden="true">campaign</span>
+                                    Pesanan Affiliate
+                                    {financialBreakdown.affiliate_percentage !== null && <span>{formatPercentage(financialBreakdown.affiliate_percentage)}</span>}
                                 </span>
-                                {financialBreakdown.is_affiliate && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800">
-                                        <span className="material-symbols-rounded text-sm">campaign</span>
-                                        Pesanan Affiliate
-                                        {financialBreakdown.affiliate_percentage !== null && (
-                                            <span>{formatPercentage(financialBreakdown.affiliate_percentage)}</span>
-                                        )}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="ml-9 text-sm text-gray-500 dark:text-slate-400 flex flex-col sm:flex-row sm:gap-6">
-                                <p><span className="font-semibold">Store:</span> {order.store_name}</p>
-                                <p><span className="font-semibold">Created:</span> {order.order_time || order.created_at}</p>
-                                <p><span className="font-semibold">Updated:</span> {order.updated_at}</p>
-                            </div>
+                            )}
                         </div>
-                        <div className="text-left md:text-right ml-9 md:ml-0">
-                            <p className="text-sm text-gray-500 dark:text-slate-400">Total Pembayaran</p>
-                            <p className="text-3xl font-bold text-[#304674] dark:text-blue-400">
-                                {formatRp(order.order_selling_price)}
-                            </p>
-                        </div>
+                        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                            <div className="min-w-0"><dt className="inline font-semibold">Toko </dt><dd className="inline break-words [overflow-wrap:anywhere]">{order.store_name || "—"}</dd></div>
+                            <div><dt className="inline font-semibold">Dibuat </dt><dd className="inline">{formatDateTime(order.order_time || order.created_at)}</dd></div>
+                            <div><dt className="inline font-semibold">Diperbarui </dt><dd className="inline">{formatDateTime(order.updated_at)}</dd></div>
+                        </dl>
                     </div>
-                </div>
+                    <DashboardMetricCard label="Total Pembayaran" value={formatRp(order.order_selling_price)} icon={WalletCards} tone="navy" compact />
+                </header>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                <div className="grid grid-cols-1 lg:grid-cols-3 items-start gap-4 sm:gap-5">
                     {/* LEFT COLUMN: Main Information */}
-                    <div className="lg:col-span-2 space-y-6 min-w-0">
+                    <div className="lg:col-span-2 min-w-0 space-y-4 sm:space-y-5">
                         
                         {/* 2. Products / Order Items */}
-                        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700">
-                            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                                <span className="material-symbols-rounded text-gray-400">inventory_2</span>
+                        <div className={detailPanel + " p-4 sm:p-5"}>
+                            <h2 className={`mb-3 ${detailHeading}`}>
+                                <span className="material-symbols-rounded text-lg" aria-hidden="true">inventory_2</span>
                                 Produk Pesanan
                             </h2>
-                            <div className="space-y-4">
+                            <ul className="divide-y divide-[#dce0e9] border-t border-[#dce0e9] dark:divide-[#434b5f] dark:border-[#434b5f]">
                                 {order.products.map((product, idx) => (
-                                    <div key={idx} className="flex gap-4 p-4 rounded-xl border border-gray-100 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900/50">
+                                    <li key={idx} className="flex items-start gap-3 py-3 sm:gap-4">
                                         {product.variant_image || product.image ? (
-                                            <img
-                                                src={product.variant_image || product.image}
-                                                className="w-20 h-20 rounded-lg object-cover shadow-sm flex-shrink-0"
-                                                alt=""
-                                            />
+                                            <img src={product.variant_image || product.image} className="size-12 shrink-0 rounded-lg border border-[#dce0e9] object-cover sm:size-16 dark:border-[#434b5f]" alt="" />
                                         ) : (
-                                            <div className="w-20 h-20 rounded-lg bg-gray-200 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
-                                                <span className="material-symbols-rounded text-gray-400">image</span>
+                                            <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-[#eff4f8] text-[#476796] sm:size-16 dark:bg-[#263649] dark:text-[#b9d3e8]">
+                                                <span className="material-symbols-rounded" aria-hidden="true">image</span>
                                             </div>
                                         )}
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex justify-between items-start gap-2">
-                                                <div className="min-w-0">
-                                                    <h3 className="font-semibold text-gray-800 dark:text-white line-clamp-2 break-words">{product.product_name}</h3>
-                                                    <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-slate-400 flex-wrap">
-                                                        <span className="break-words">Var: <span className="font-medium text-gray-700 dark:text-slate-300">{product.model_name}</span></span>
-                                                        {product.sku && <span className="break-all">SKU: <span className="font-mono text-gray-700 dark:text-slate-300">{product.sku}</span></span>}
-                                                    </div>
+                                        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                                            <div className="min-w-0">
+                                                <h3 className="break-words text-sm font-semibold text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{product.product_name}</h3>
+                                                <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                                                    {product.model_name && <span className="break-words [overflow-wrap:anywhere]">Varian {product.model_name}</span>}
+                                                    {product.sku && <span className="break-words [overflow-wrap:anywhere]">SKU <span className="font-mono">{product.sku}</span></span>}
                                                 </div>
+                                                <p className="mt-1.5 text-xs tabular-nums text-slate-600 dark:text-slate-300">{formatRp(product.price)} × {Number(product.quantity_purchased).toLocaleString("id-ID")}</p>
                                             </div>
-                                            <div className="flex justify-between items-end mt-3 border-t border-gray-200 dark:border-slate-700 pt-2 flex-wrap gap-2">
-                                                <div className="text-sm">
-                                                    <span className="text-gray-500">Harga: </span>
-                                                    <span className="font-semibold text-gray-700 dark:text-slate-300">{formatRp(product.price)}</span>
-                                                    <span className="mx-2 text-gray-300">|</span>
-                                                    <span className="text-gray-500">Qty: </span>
-                                                    <span className="font-semibold text-gray-700 dark:text-slate-300">{product.quantity_purchased}</span>
-                                                </div>
-                                                <div className="text-right">
-                                                    <p className="text-xs text-gray-500">Subtotal</p>
-                                                    <p className="font-bold text-[#304674] dark:text-blue-400">
-                                                        {formatRp(product.subtotal)}
-                                                    </p>
-                                                </div>
+                                            <div className="min-w-0 sm:text-right">
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400">Subtotal</p>
+                                                <p className="break-words text-sm font-bold tabular-nums text-[#304674] dark:text-[#dbeaf8]">{formatRp(product.subtotal)}</p>
                                             </div>
                                         </div>
-                                    </div>
+                                    </li>
                                 ))}
-                            </div>
+                            </ul>
                         </div>
 
                         {/* Financial Summary */}
                         {canViewFinance && (
-                        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+                        <div className={detailPanel + " p-4 sm:p-5"}>
                             <div className="mb-3 flex items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-slate-700">
-                                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-white">
+                                <h2 className={detailHeading}>
                                     <span className="material-symbols-rounded text-lg text-gray-400">receipt_long</span>
                                     Rincian Keuangan
                                 </h2>
                                 {financialBreakdown.is_affiliate && (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                                    <span className="inline-flex items-center gap-1 rounded-sm bg-[#f8f4ec] px-2 py-1 text-[11px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                                         Affiliate {formatPercentage(financialBreakdown.affiliate_percentage)}
                                     </span>
                                 )}
@@ -431,7 +404,7 @@ export default function OrderDetail({ routeParams }) {
                                         <div className="min-w-0">
                                             <span className="break-words">{component.label}</span>
                                             {component.is_affiliate && component.percentage !== null && (
-                                                <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                                <span className="ml-2 inline-flex rounded-sm bg-[#f8f4ec] px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
                                                     {formatPercentage(component.percentage)}
                                                 </span>
                                             )}
@@ -472,7 +445,7 @@ export default function OrderDetail({ routeParams }) {
                                 )}
 
                                 <div className="mt-2 border-t-2 border-gray-200 pt-3 dark:border-slate-600">
-                                    <div className="flex items-center justify-between gap-4 rounded-lg bg-blue-50 px-3 py-3 dark:bg-blue-900/20">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#eff4f8] px-3 py-3 dark:bg-[#263649]">
                                         <div>
                                             <p className="font-bold text-gray-900 dark:text-white">
                                                 {order.platform === "Manual" ? "Pendapatan pesanan manual" : financialBreakdown.has_financial_correction ? "Escrow akhir" : "Escrow"}
@@ -493,23 +466,25 @@ export default function OrderDetail({ routeParams }) {
                         )}
 
                         {/* Logistics Information */}
-                        {packages.length > 0 && (
-                            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+                        {recordedPackages.length > 0 && (
+                            <div className={detailPanel + " p-4 sm:p-5"}>
                                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-slate-700">
                                     <div className="min-w-0">
-                                        <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-white">
+                                        <h2 className={detailHeading}>
                                             <span className="material-symbols-rounded text-lg text-gray-400">inventory</span>
                                             Riwayat Logistik & Paket
                                         </h2>
-                                        <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
-                                            {logisticsEventCount} aktivitas dari {packages.length} paket
-                                        </p>
+                                        {(packageCount > 0 || logisticsEventCount > 0) && (
+                                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                {[packageCount > 0 ? `${packageCount} paket` : "", logisticsEventCount > 0 ? `${logisticsEventCount} aktivitas` : ""].filter(Boolean).join(" · ")}
+                                            </p>
+                                        )}
                                     </div>
                                     {hasLongLogisticsHistory && (
                                         <button
                                             type="button"
                                             onClick={() => setIsLogisticsExpanded((current) => !current)}
-                                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-[#304674]/40 hover:bg-blue-50 hover:text-[#304674] dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-blue-300"
+                                            className={`flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#d5e0eb] text-[#476796] transition-colors hover:bg-[#eff4f8] dark:border-[#344b63] dark:text-[#b9d3e8] dark:hover:bg-[#263649] ${detailFocus}`}
                                             aria-expanded={isLogisticsExpanded}
                                             title={isLogisticsExpanded ? "Ringkas riwayat logistik" : "Tampilkan seluruh riwayat logistik"}
                                         >
@@ -520,22 +495,28 @@ export default function OrderDetail({ routeParams }) {
                                     )}
                                 </div>
 
-                                <div className="space-y-4">
+                                {logisticsEventCount === 0 && <p className="mb-3 text-xs text-slate-500 last:mb-0 dark:text-slate-400">Riwayat tracking belum tersedia.</p>}
+                                {packages.length > 0 && <div className="space-y-3">
                                     {packages.map((pkg, idx) => {
                                         const history = pkg.history || [];
                                         const visibleHistory = isLogisticsExpanded ? history : history.slice(0, 3);
                                         const hiddenCount = Math.max(0, history.length - visibleHistory.length);
+                                        const trackingNumber = String(pkg.tracking_number ?? "").trim();
 
                                         return (
-                                            <div key={pkg.package_id || idx} className="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50">
-                                                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                                            <div key={pkg.package_id || idx} className="rounded-xl border border-slate-100 bg-[#f3f4f8] p-3.5 dark:border-[#434b5f] dark:bg-[#2b3243]">
+                                                <div className="flex flex-wrap items-start justify-between gap-3">
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-bold uppercase text-gray-500 break-all">Paket: {pkg.package_id || (idx + 1)}</p>
-                                                        <p className="mt-1 text-xs text-gray-500 dark:text-slate-400 break-all">
-                                                            Resi: <span className="font-mono font-semibold text-gray-700 dark:text-slate-300">{pkg.tracking_number || '-'}</span>
+                                                        <p className="break-all text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                                            {isOrderLevelTracking(pkg) ? "Pelacakan pesanan" : `Paket ${pkg.package_id || idx + 1}`}
                                                         </p>
+                                                        {trackingNumber && trackingNumber !== "-" && (
+                                                            <p className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">
+                                                                Resi <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{trackingNumber}</span>
+                                                            </p>
+                                                        )}
                                                     </div>
-                                                    <span className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold ${
+                                                    {pkg.normalized_logistics_status && <span className={`break-words rounded-sm px-1.5 py-0.5 text-xs font-semibold ${
                                                         pkg.normalized_logistics_status === 'DELIVERY_FAILED'
                                                             ? 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
                                                             : pkg.normalized_logistics_status === 'DELIVERED'
@@ -543,12 +524,12 @@ export default function OrderDetail({ routeParams }) {
                                                             : 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
                                                     }`}>
                                                         {logisticsStatusLabel(pkg.normalized_logistics_status)}
-                                                    </span>
+                                                    </span>}
                                                 </div>
 
                                                 {visibleHistory.length > 0 ? (
                                                     <>
-                                                        <ol className="relative ml-1 border-l border-slate-200 dark:border-slate-700">
+                                                        <ol className="relative ml-1 mt-4 border-l border-slate-200 dark:border-slate-700">
                                                             {visibleHistory.map((event, eventIdx) => (
                                                                 <li key={`${event.timestamp}-${event.action_code}-${eventIdx}`} className="relative ml-5 pb-5 last:pb-0">
                                                                     <span className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-slate-50 dark:ring-slate-900 ${
@@ -583,27 +564,24 @@ export default function OrderDetail({ routeParams }) {
                                                             </button>
                                                         )}
                                                     </>
-                                                ) : (
-                                                    <div className="rounded-lg border border-dashed border-slate-200 p-3 dark:border-slate-700">
-                                                        <p className="text-xs font-medium text-gray-700 dark:text-slate-300 break-words">{pkg.logistics_status || 'Riwayat tracking belum tersedia'}</p>
-                                                        <p className="mt-1 text-[11px] text-gray-400 dark:text-slate-500">Status terakhir dari platform</p>
-                                                    </div>
+                                                ) : pkg.logistics_status && (
+                                                    <p className="mt-2 break-words text-xs text-slate-600 dark:text-slate-300">{pkg.logistics_status}</p>
                                                 )}
                                             </div>
                                         );
                                     })}
-                                </div>
+                                </div>}
                             </div>
                         )}
 
                     </div>
 
                     {/* RIGHT COLUMN: Sidebar Info */}
-                    <div className="space-y-6 min-w-0">
+                    <div className="min-w-0 space-y-4 sm:space-y-5">
                         
                         {/* 3. Customer Information */}
-                        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
-                            <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3 uppercase tracking-wider flex items-center gap-2 border-b border-gray-100 dark:border-slate-700 pb-2">
+                        <div className={detailPanel + " p-4 sm:p-5"}>
+                            <h2 className={detailHeading + " mb-3 border-b border-[#dce0e9] pb-2.5 dark:border-[#434b5f]"}>
                                 <span className="material-symbols-rounded text-gray-400 text-lg">person</span>
                                 Info Pembeli
                             </h2>
@@ -624,15 +602,15 @@ export default function OrderDetail({ routeParams }) {
                         </div>
 
                         {/* 4. Shipping Information */}
-                        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
-                            <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3 uppercase tracking-wider flex items-center gap-2 border-b border-gray-100 dark:border-slate-700 pb-2">
+                        <div className={detailPanel + " p-4 sm:p-5"}>
+                            <h2 className={detailHeading + " mb-3 border-b border-[#dce0e9] pb-2.5 dark:border-[#434b5f]"}>
                                 <span className="material-symbols-rounded text-gray-400 text-lg">local_shipping</span>
                                 Info Pengiriman
                             </h2>
                             {order.shipping_info ? (
                                 <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between items-center flex-wrap gap-2 bg-blue-50 dark:bg-blue-900/10 p-2.5 rounded-xl border border-blue-100 dark:border-blue-900/30">
-                                        <span className="font-semibold text-blue-800 dark:text-blue-300 break-words">{order.shipping_info.provider || 'Kurir'}</span>
+                                    <div className="flex justify-between items-center flex-wrap gap-2 rounded-lg border border-[#d5e0eb] bg-[#eff4f8] p-2.5 dark:border-[#344b63] dark:bg-[#263649]">
+                                        <span className="break-words font-semibold text-[#304674] dark:text-[#dbeaf8]">{order.shipping_info.provider || 'Kurir'}</span>
                                         <span className="font-mono text-xs font-bold text-gray-600 dark:text-slate-400 break-all">{order.shipping_info.tracking_number || '-'}</span>
                                     </div>
                                     <div>
@@ -649,9 +627,9 @@ export default function OrderDetail({ routeParams }) {
 
                         {/* Cancellation Information */}
                         {['CANCEL', 'CANCELLED', 'IN_CANCEL'].includes(order.order_status) && (
-                            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+                            <div className={detailPanel + " p-4 sm:p-5"}>
                                 <div className="mb-3 border-b border-gray-100 pb-3 dark:border-slate-700">
-                                    <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-white">
+                                    <h2 className={detailHeading}>
                                         <span className="material-symbols-rounded text-lg text-red-500">cancel</span>
                                         Informasi Pembatalan
                                     </h2>
@@ -687,8 +665,8 @@ export default function OrderDetail({ routeParams }) {
 
                         {/* Return / Refund and Failed Delivery */}
                         {showReturnHistory && (
-                            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
-                                <h2 className="mb-4 flex items-center gap-2 border-b border-gray-100 pb-3 text-sm font-bold uppercase tracking-wider text-gray-900 dark:border-slate-700 dark:text-white">
+                            <div className={detailPanel + " p-4 sm:p-5"}>
+                                <h2 className={detailHeading + " mb-3 border-b border-[#dce0e9] pb-2.5 dark:border-[#434b5f]"}>
                                     <span className="material-symbols-rounded text-lg text-rose-500">assignment_return</span>
                                     Return & Pengantaran Gagal
                                 </h2>

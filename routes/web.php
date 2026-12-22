@@ -155,7 +155,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
         Route::get('/cashflow/profit', [CashflowController::class, 'profit']);
         Route::post('/cashflow/integrations/marketplace-escrow', [CashflowController::class, 'integrateMarketplaceEscrow']);
         Route::post('/cashflow/accounts', [CashflowController::class, 'storeAccount']);
-        Route::put('/cashflow/accounts/{id}', [CashflowController::class, 'updateAccount']);
+        Route::match(['put', 'patch'], '/cashflow/accounts/{id}', [CashflowController::class, 'updateAccount']);
         Route::delete('/cashflow/accounts/{id}', [CashflowController::class, 'destroyAccount']);
         Route::post('/cashflow/obligations', [CashflowController::class, 'storeObligation']);
         Route::put('/cashflow/obligations/{id}', [CashflowController::class, 'updateObligation']);

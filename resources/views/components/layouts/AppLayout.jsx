@@ -5,7 +5,7 @@ import Navbar from "../react/navbar";
 import Footer from "../react/footer";
 import { useAccess } from "../../../js/contexts/AccessContext";
 
-export default function AppLayout({ children, isBlurred = false }) {
+export default function AppLayout({ children }) {
     const access = useAccess();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
 
@@ -22,14 +22,14 @@ export default function AppLayout({ children, isBlurred = false }) {
     return (
         <div className="finesheet-app fixed inset-x-0 top-0 flex w-full flex-col overflow-hidden bg-slate-50 transition-colors duration-300 dark:bg-slate-900 lg:static">
             {/* 1. Navbar Paling Atas */}
-            <div className={`w-full flex-none bg-white dark:bg-slate-900 shadow-sm transition-all duration-300 relative z-30 lg:z-40 ${isBlurred ? 'blur-sm brightness-75 pointer-events-none select-none' : ''}`}>
+            <div className="w-full flex-none bg-white dark:bg-slate-900 shadow-sm transition-all duration-300 relative z-30 lg:z-40">
                 <Navbar onMenuClick={() => setIsMobileOpen(true)} isMenuOpen={isMobileOpen} access={access} />
             </div>
 
             {/* 2. Container Bawah */}
             <div className={`relative flex min-h-0 w-full flex-1 overflow-hidden ${isMobileOpen ? 'z-40 lg:z-10' : 'z-10'}`}>
-                {/* Sidebar di Kiri Bawah — also blurred when modal open */}
-                <div className={`relative z-40 lg:z-[90] flex-shrink-0 h-full transition-all duration-300 ${isBlurred ? 'blur-sm brightness-75 pointer-events-none select-none' : ''}`}>
+                {/* Sidebar */}
+                <div className="relative z-40 lg:z-[90] flex-shrink-0 h-full transition-all duration-300">
                     <Sidebar
                         isMobileOpen={isMobileOpen}
                         closeMobile={() => setIsMobileOpen(false)}

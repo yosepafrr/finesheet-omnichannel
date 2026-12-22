@@ -639,11 +639,11 @@ function TiktokAdsAccountManagement({ stores, onSynced }) {
                             if (event.key === "Escape") setAccountToRemove(null);
                         }}
                     >
-                        <h2 id="remove-advertiser-title" className="text-lg font-bold text-[#304674] dark:text-[#dbeaf8]">Hapus advertiser?</h2>
+                        <h2 id="remove-advertiser-title" className="finesheet-modal-title text-lg font-bold text-[#304674] dark:text-[#dbeaf8]">Hapus advertiser?</h2>
                         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                             Akun <strong className="break-words">{accountToRemove.advertiser_name || accountToRemove.advertiser_id}</strong> akan dihapus dari Finesheet. Otorisasi di TikTok tetap aktif.
                         </p>
-                        <div className="mt-5 flex flex-wrap justify-end gap-2">
+                        <div className="finesheet-modal-actions mt-5 flex flex-wrap justify-end gap-2">
                             <button type="button" autoFocus onClick={() => setAccountToRemove(null)} className="rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Batal</button>
                             <button type="button" onClick={() => removeAccount(accountToRemove)} className="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Hapus</button>
                         </div>
