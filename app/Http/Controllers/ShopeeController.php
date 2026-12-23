@@ -354,33 +354,18 @@ class ShopeeController extends Controller
             );
 
             if (isset($orders['response']['order_list'])) {
-                $orderSnList = [];
-
-                // Simpan order_sn dan insert awal ke DB
-                foreach ($orders['response']['order_list'] as $order) {
-                    $orderSnList[] = $order['order_sn'];
-
-                    Order::updateOrCreate(
-                        ['order_sn' => $order['order_sn']],
-                        [
-                            'platform' => 'Shopee',
-                            'booking_sn' => $order['booking_sn'] ?? null,
-                            'store_id' => $store->id,
-                            'item_id' => 0,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]
-                    );
-                }
+                $bookingNumbers = array_column($orders['response']['order_list'], 'booking_sn', 'order_sn');
+                $orderSnList = array_column($orders['response']['order_list'], 'order_sn');
 
                 // Ambil detail pesanan (maks 50 order_sn sekaligus)
                 $chunks = array_chunk($orderSnList, 50);
 
                 foreach ($chunks as $chunk) {
                     $detailsResponse = $shopee->getOrderDetails($store, $chunk);
+                    $details = ShopeeService::orderDetailsForSync($detailsResponse, $chunk);
 
-                    if (isset($detailsResponse['response']['order_list'])) {
-                        foreach ($detailsResponse['response']['order_list'] as $detail) {
+                    if ($details !== []) {
+                        foreach ($details as $detail) {
                             $escrowResponse = $shopee->getEscrowDetail($store, $detail['order_sn']);
                             $escrow = $escrowResponse['response'] ?? [];
                             $income = $escrow['order_income'] ?? null;
@@ -394,10 +379,13 @@ class ShopeeController extends Controller
                                 ['order_sn' => $detail['order_sn']],
                                 [
                                     'platform' => 'Shopee',
-                                    'order_status' => $detail['order_status'] ?? null,
-                                    'order_time' => isset($detail['create_time']) ? Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone')) : now(),
-                                    'cod' => $detail['cod'] ?? null,
-                                    'ship_by_date' => isset($detail['ship_by_date']) ? Carbon::createFromTimestamp($detail['ship_by_date'])->setTimezone(config('app.timezone')) : now(),
+                                    'store_id' => $store->id,
+                                    'order_status' => $detail['order_status'],
+                                    'order_time' => Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone')),
+                                    ...isset($detail['cod']) ? ['cod' => $detail['cod']] : [],
+                                    ...isset($detail['ship_by_date']) ? ['ship_by_date' => Carbon::createFromTimestamp($detail['ship_by_date'])->setTimezone(config('app.timezone'))] : [],
+                                    ...isset($detail['booking_sn']) || isset($bookingNumbers[$detail['order_sn']])
+                                        ? ['booking_sn' => $detail['booking_sn'] ?? $bookingNumbers[$detail['order_sn']]] : [],
                                     'message_to_seller' => $detail['message_to_seller'] ?? null,
                                     'updated_at' => isset($detail['updated_at']) ? Carbon::createFromTimestamp($detail['updated_at'])->setTimezone(config('app.timezone')) : Carbon::now()->timezone('Asia/Jakarta'),
 

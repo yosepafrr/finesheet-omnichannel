@@ -133,7 +133,10 @@ class ProfitTrackerTest extends TestCase
         $unsettled = $this->createOrder($store, 'TIKTOK-UNSETTLED', 'SHIPPED', 100_000);
         $settled = $this->createOrder($store, 'TIKTOK-SETTLED', 'SHIPPED', 200_000);
         $unsettled->forceFill(['fee_details' => ['source' => 'unsettled']])->saveQuietly();
-        $settled->forceFill(['fee_details' => ['source' => 'settled']])->saveQuietly();
+        $settled->forceFill(['fee_details' => [
+            'source' => 'settled',
+            'summary' => ['settlement_amount' => $settled->escrow_amount, 'total_count' => 1],
+        ]])->saveQuietly();
         $this->attachHppItem($unsettled, 40_000);
         $this->attachHppItem($settled, 50_000);
 

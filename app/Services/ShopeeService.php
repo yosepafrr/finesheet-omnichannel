@@ -453,6 +453,38 @@ class ShopeeService
         return $result;
     }
 
+    public static function orderDetailsForSync(mixed $response, array $requestedOrderSns): array
+    {
+        if (! is_array($response) || ! empty($response['error'])) {
+            return [];
+        }
+
+        $orders = $response['response']['order_list'] ?? null;
+        if (! is_array($orders)) {
+            return [];
+        }
+
+        $requested = array_fill_keys($requestedOrderSns, true);
+        $details = [];
+        foreach ($orders as $order) {
+            if (! is_array($order)) {
+                continue;
+            }
+
+            $orderSn = $order['order_sn'] ?? null;
+            $status = $order['order_status'] ?? null;
+            if (! is_string($orderSn) || ! isset($requested[$orderSn])
+                || ! is_string($status) || trim($status) === ''
+                || filter_var($order['create_time'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+                continue;
+            }
+
+            $details[$orderSn] = $order;
+        }
+
+        return $details;
+    }
+
     // AMBIL DATA UANG SETELAH DIPOTONG
     public function getEscrowDetail($store, $orderSnList)
     {

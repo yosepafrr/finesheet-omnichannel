@@ -22,6 +22,33 @@ class TiktokEscrowAmountResolver
         return in_array(strtoupper((string) $status), ['DELIVERED', 'COMPLETED'], true);
     }
 
+    public static function isSettled(?array $financeDetails): bool
+    {
+        if (strtolower(trim((string) ($financeDetails['source'] ?? ''))) !== 'settled') {
+            return false;
+        }
+
+        $summary = $financeDetails['summary'] ?? [];
+        $count = $summary['total_count'] ?? null;
+        // TikTok returns a successful response with zero rows for some unpaid orders.
+        if (is_numeric($count) && (int) $count === 0) {
+            return false;
+        }
+
+        $amount = $summary['settlement_amount'] ?? null;
+        if (is_numeric($amount) && ((float) $amount !== 0.0 || (int) $count > 0)) {
+            return true;
+        }
+
+        foreach ($financeDetails['transactions'] ?? [] as $transaction) {
+            if (is_array($transaction) && is_numeric($transaction['settlement_amount'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function needsRefresh(
         ?array $financeDetails,
         ?string $status,
@@ -44,7 +71,7 @@ class TiktokEscrowAmountResolver
         }
 
         return $this->shouldTryStatement($status)
-            && ($financeDetails['source'] ?? null) !== 'settled';
+            && ! self::isSettled($financeDetails);
     }
 
     public function hasValidStoredAmount(?array $financeDetails, $storedAmount): bool
@@ -67,7 +94,7 @@ class TiktokEscrowAmountResolver
         if ($source === 'settled') {
             $settledAmount = $financeDetails['summary']['settlement_amount'] ?? null;
 
-            return is_numeric($settledAmount)
+            return self::isSettled($financeDetails) && is_numeric($settledAmount)
                 && abs((float) $settledAmount - (float) $storedAmount) < 0.01;
         }
 
@@ -192,6 +219,10 @@ class TiktokEscrowAmountResolver
         }
 
         $data = $response['data'];
+        if (is_numeric($data['total_count'] ?? null) && (int) $data['total_count'] === 0) {
+            return null;
+        }
+
         $topLevelAmount = $this->hasNumericAmount($data, 'settlement_amount')
             ? $this->numericAmount($data['settlement_amount'])
             : null;
@@ -230,7 +261,7 @@ class TiktokEscrowAmountResolver
             );
         }
 
-        return $topLevelAmount !== null
+        return $topLevelAmount !== null && ($topLevelAmount !== 0.0 || (int) ($data['total_count'] ?? 0) > 0)
             ? $this->result($topLevelAmount, 'settled', $data, $skuTransactions)
             : null;
     }

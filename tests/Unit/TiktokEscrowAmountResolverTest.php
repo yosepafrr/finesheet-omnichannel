@@ -96,6 +96,13 @@ class TiktokEscrowAmountResolverTest extends TestCase
         $this->assertSame('settled', $result['details']['source']);
     }
 
+    public function test_empty_statement_does_not_confirm_settlement(): void
+    {
+        $summary = ['order_id' => 'ORDER-1', 'total_count' => 0, 'settlement_amount' => '0', 'revenue_amount' => '0'];
+        $this->assertNull($this->resolver->settled(['code' => 0, 'data' => $summary + ['sku_transactions' => []]]));
+        $this->assertFalse(TiktokEscrowAmountResolver::isSettled(['source' => 'settled', 'summary' => $summary]));
+    }
+
     public function test_zero_is_a_valid_finance_amount(): void
     {
         $result = $this->resolver->unsettled([
@@ -236,7 +243,7 @@ class TiktokEscrowAmountResolverTest extends TestCase
         ], 'COMPLETED', 0));
         $this->assertFalse($this->resolver->needsRefresh([
             'source' => 'settled',
-            'summary' => ['settlement_amount' => 0],
+            'summary' => ['settlement_amount' => 0, 'total_count' => 1],
         ], 'COMPLETED', 0, true));
     }
 

@@ -72,9 +72,10 @@ class HandleShopeeOrderWebhookJob implements ShouldBeUnique, ShouldQueue
 
             // Ambil detail 1 order
             $detailsResponse = $shopee->getOrderDetails($store, [$this->orderSn]);
+            $detail = ShopeeService::orderDetailsForSync($detailsResponse, [$this->orderSn])[$this->orderSn] ?? null;
 
-            if (empty($detailsResponse['response']['order_list'])) {
-                $message = $detailsResponse['message'] ?? 'order detail is not available yet';
+            if ($detail === null) {
+                $message = ($detailsResponse['message'] ?? null) ?: 'order detail is missing or incomplete';
                 Log::warning("No order details found from Shopee for {$this->orderSn}", [
                     'error' => $detailsResponse['error'] ?? null,
                     'message' => $message,
@@ -83,7 +84,6 @@ class HandleShopeeOrderWebhookJob implements ShouldBeUnique, ShouldQueue
                 throw new \RuntimeException("Shopee order detail unavailable: {$message}");
             }
 
-            $detail = $detailsResponse['response']['order_list'][0];
             $cancelSource = $detail['cancel_by'] ?? null;
             $cancelReason = $detail['cancel_reason'] ?? null;
             $buyerCancelReason = $detail['buyer_cancel_reason'] ?? null;
@@ -103,15 +103,13 @@ class HandleShopeeOrderWebhookJob implements ShouldBeUnique, ShouldQueue
                     'store_id' => $store->id,
                     'platform' => 'Shopee',
                     'booking_sn' => $detail['booking_sn'] ?? null,
-                    'order_status' => $detail['order_status'] ?? null,
+                    'order_status' => $detail['order_status'],
                     'cancel_source' => $cancelSource,
                     'cancel_reason' => $cancelReason,
                     'buyer_cancel_reason' => $buyerCancelReason,
                     'normalized_cancel_category' => $normalizedCancelCategory,
-                    'order_time' => isset($detail['create_time'])
-                        ? Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone'))
-                        : now(),
-                    'cod' => $detail['cod'] ?? null,
+                    'order_time' => Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone')),
+                    ...isset($detail['cod']) ? ['cod' => $detail['cod']] : [],
                     'ship_by_date' => isset($detail['ship_by_date'])
                         ? Carbon::createFromTimestamp($detail['ship_by_date'])->setTimezone(config('app.timezone'))
                         : null,

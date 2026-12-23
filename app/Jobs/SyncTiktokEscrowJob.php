@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
@@ -81,7 +82,6 @@ class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
         }
 
         $orderModel = Order::query()
-            ->with(['orderProducts', 'returns', 'packages'])
             ->where('store_id', $store->id)
             ->where('platform', 'Tiktokshop')
             ->where('order_sn', $this->orderId)
@@ -94,23 +94,9 @@ class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
 
         $tiktok->ensureValidToken($store);
 
-        $existingFeeDetails = $orderModel->fee_details;
-        $hasValidExistingAmount = $resolver->hasValidStoredAmount(
-            $existingFeeDetails,
-            $orderModel->escrow_amount
-        );
-        $escrowAmount = $hasValidExistingAmount
-            ? (float) $orderModel->escrow_amount
-            : $resolver->fallbackForOrder($orderModel);
-
-        if (! $hasValidExistingAmount && $escrowAmount <= 0 && is_numeric($this->fallbackSalePrice)) {
-            $escrowAmount = (float) $this->fallbackSalePrice;
-        }
-
         $financeResult = null;
         $financeResponse = null;
         $currentStatus = strtoupper((string) ($orderModel->order_status ?: $this->status));
-        $allowTerminalZero = $escrowService->hasReturnOrFailedDelivery($orderModel);
 
         try {
             if ($resolver->shouldTryStatement($currentStatus)) {
@@ -120,7 +106,7 @@ class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
 
             // Direct/manual syncs can still fall back to the shop-wide unsettled
             // list. Batch reconciliation has already fetched that list once.
-            if ($financeResult === null && ! $this->statementOnly) {
+            if ($financeResult === null && ! $this->statementOnly && ! TiktokEscrowAmountResolver::isSettled($orderModel->fee_details)) {
                 $financeResponse = $tiktok->getUnsettledTransaction($store, $this->orderId);
                 $financeResult = $resolver->unsettled($financeResponse, (string) $this->orderId);
             }
@@ -133,44 +119,66 @@ class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
             throw $e;
         }
 
-        if ($financeResult !== null) {
-            $escrowAmount = $resolver->amountForOrder(
-                $orderModel,
-                (float) $financeResult['amount'],
-                $allowTerminalZero,
-            );
-        } else {
-            Log::warning('TikTok finance data is not available; keeping the best fallback', [
+        DB::transaction(function () use ($orderModel, $resolver, $escrowService, $financeResult, $financeResponse) {
+            $order = Order::query()->with(['orderProducts', 'returns', 'packages'])
+                ->lockForUpdate()
+                ->find($orderModel->id);
+
+            // The statement may have been saved by another worker during the API request.
+            if (! $order || (TiktokEscrowAmountResolver::isSettled($order->fee_details)
+                && ! TiktokEscrowAmountResolver::isSettled($financeResult['details'] ?? null))) {
+                return;
+            }
+
+            $existingFeeDetails = $order->fee_details;
+            $hasValidExistingAmount = $resolver->hasValidStoredAmount($existingFeeDetails, $order->escrow_amount);
+            if ($financeResult !== null) {
+                $escrowAmount = $resolver->amountForOrder(
+                    $order,
+                    (float) $financeResult['amount'],
+                    $escrowService->hasReturnOrFailedDelivery($order),
+                );
+            } else {
+                // Older workers could attach an empty statement to an existing estimate.
+                $keepStoredAmount = $hasValidExistingAmount
+                    || (($existingFeeDetails['source'] ?? null) === 'settled' && is_numeric($order->escrow_amount));
+                $escrowAmount = $keepStoredAmount
+                    ? (float) $order->escrow_amount
+                    : $resolver->fallbackForOrder($order);
+
+                if (! $keepStoredAmount && $escrowAmount <= 0 && is_numeric($this->fallbackSalePrice)) {
+                    $escrowAmount = (float) $this->fallbackSalePrice;
+                }
+
+                Log::warning('TikTok finance data is not available; keeping the best fallback', [
+                    'order_id' => $this->orderId,
+                    'response_code' => $financeResponse['code'] ?? null,
+                    'response_message' => $financeResponse['message'] ?? null,
+                ]);
+            }
+
+            $updates = [
+                'escrow_amount' => $escrowAmount,
+                'fee_details' => $financeResult['details'] ?? ($hasValidExistingAmount ? $existingFeeDetails : null),
+            ];
+
+            $saleEscrowSnapshot = $resolver->saleSnapshot($order, $financeResult);
+            if ($saleEscrowSnapshot !== null) {
+                $updates['sale_escrow_amount'] = $saleEscrowSnapshot;
+                $updates['sale_escrow_source'] = 'platform_api';
+                $updates['sale_escrow_is_estimated'] = false;
+                $updates['sale_escrow_sample_size'] = 0;
+                $updates['sale_escrow_ratio'] = null;
+            }
+
+            $order->update($updates);
+
+            Log::info('TikTok Escrow Synced', [
                 'order_id' => $this->orderId,
-                'response_code' => $financeResponse['code'] ?? null,
-                'response_message' => $financeResponse['message'] ?? null,
+                'status' => strtoupper((string) ($order->order_status ?: $this->status)),
+                'source' => $order->fee_details['source'] ?? 'sale_price_fallback',
+                'final_escrow' => $escrowAmount,
             ]);
-        }
-
-        $updates = [
-            'escrow_amount' => $escrowAmount,
-            'fee_details' => $financeResult['details']
-                ?? ($hasValidExistingAmount ? $existingFeeDetails : null),
-        ];
-
-        $saleEscrowSnapshot = $resolver->saleSnapshot($orderModel, $financeResult);
-        if ($saleEscrowSnapshot !== null) {
-            $updates['sale_escrow_amount'] = $saleEscrowSnapshot;
-            $updates['sale_escrow_source'] = 'platform_api';
-            $updates['sale_escrow_is_estimated'] = false;
-            $updates['sale_escrow_sample_size'] = 0;
-            $updates['sale_escrow_ratio'] = null;
-        }
-
-        $orderModel->update($updates);
-
-        Log::info('TikTok Escrow Synced', [
-            'order_id' => $this->orderId,
-            'status' => $currentStatus,
-            'source' => $financeResult['details']['source']
-                ?? $existingFeeDetails['source']
-                ?? 'sale_price_fallback',
-            'final_escrow' => $escrowAmount,
-        ]);
+        });
     }
 }

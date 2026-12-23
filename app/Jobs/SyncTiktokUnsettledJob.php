@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -73,67 +74,71 @@ class SyncTiktokUnsettledJob implements ShouldBeUnique, ShouldQueue
         $updated = 0;
         $lastUpdatedOrder = null;
         foreach ($transactionsByOrder->chunk(500) as $transactionChunk) {
-            $orders = Order::query()
-                ->with('orderProducts')
-                ->where('store_id', $store->id)
-                ->where('platform', 'Tiktokshop')
-                ->whereIn('order_sn', $transactionChunk->keys()->all())
-                ->get()
-                ->keyBy(fn (Order $order) => (string) $order->order_sn);
+            DB::transaction(function () use ($store, $transactionChunk, $resolver, &$updated, &$lastUpdatedOrder) {
+                $orders = Order::query()
+                    ->with('orderProducts')
+                    ->where('store_id', $store->id)
+                    ->where('platform', 'Tiktokshop')
+                    ->whereIn('order_sn', $transactionChunk->keys()->all())
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy(fn (Order $order) => (string) $order->order_sn);
 
-            foreach ($transactionChunk as $orderId => $transactions) {
-                $order = $orders->get((string) $orderId);
-                if (! $order) {
-                    continue;
+                foreach ($transactionChunk as $orderId => $transactions) {
+                    $order = $orders->get((string) $orderId);
+                    if (! $order || TiktokEscrowAmountResolver::isSettled($order->fee_details)) {
+                        continue;
+                    }
+
+                    $result = $resolver->unsettled([
+                        'code' => 0,
+                        'data' => [
+                            'transactions' => $transactions->values()->all(),
+                        ],
+                    ], (string) $orderId);
+
+                    if ($result === null) {
+                        continue;
+                    }
+
+                    $resolvedEscrow = $resolver->amountForOrder(
+                        $order,
+                        (float) $result['amount']
+                    );
+                    $updates = [
+                        'escrow_amount' => $resolvedEscrow,
+                        'fee_details' => $result['details'],
+                    ];
+
+                    $saleEscrowSnapshot = $resolver->saleSnapshot($order, $result);
+                    if ($saleEscrowSnapshot !== null) {
+                        $updates['sale_escrow_amount'] = $saleEscrowSnapshot;
+                        $updates['sale_escrow_source'] = 'platform_api';
+                        $updates['sale_escrow_is_estimated'] = false;
+                        $updates['sale_escrow_sample_size'] = 0;
+                        $updates['sale_escrow_ratio'] = null;
+                    }
+
+                    $order->fill($updates);
+
+                    if (! $order->isDirty([
+                        'escrow_amount',
+                        'sale_escrow_amount',
+                        'sale_escrow_source',
+                        'sale_escrow_is_estimated',
+                        'sale_escrow_sample_size',
+                        'sale_escrow_ratio',
+                        'fee_details',
+                    ])) {
+                        continue;
+                    }
+
+                    $order->saveQuietly();
+                    $lastUpdatedOrder = $order;
+                    $updated++;
                 }
-
-                $result = $resolver->unsettled([
-                    'code' => 0,
-                    'data' => [
-                        'transactions' => $transactions->values()->all(),
-                    ],
-                ], (string) $orderId);
-
-                if ($result === null) {
-                    continue;
-                }
-
-                $resolvedEscrow = $resolver->amountForOrder(
-                    $order,
-                    (float) $result['amount']
-                );
-                $updates = [
-                    'escrow_amount' => $resolvedEscrow,
-                    'fee_details' => $result['details'],
-                ];
-
-                $saleEscrowSnapshot = $resolver->saleSnapshot($order, $result);
-                if ($saleEscrowSnapshot !== null) {
-                    $updates['sale_escrow_amount'] = $saleEscrowSnapshot;
-                    $updates['sale_escrow_source'] = 'platform_api';
-                    $updates['sale_escrow_is_estimated'] = false;
-                    $updates['sale_escrow_sample_size'] = 0;
-                    $updates['sale_escrow_ratio'] = null;
-                }
-
-                $order->fill($updates);
-
-                if (! $order->isDirty([
-                    'escrow_amount',
-                    'sale_escrow_amount',
-                    'sale_escrow_source',
-                    'sale_escrow_is_estimated',
-                    'sale_escrow_sample_size',
-                    'sale_escrow_ratio',
-                    'fee_details',
-                ])) {
-                    continue;
-                }
-
-                $order->saveQuietly();
-                $lastUpdatedOrder = $order;
-                $updated++;
-            }
+            });
         }
 
         $statementQueued = $this->dispatchMissingStatementJobs(

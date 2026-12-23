@@ -135,7 +135,7 @@ class MarketplaceEscrowSnapshotService
     public function hasEnteredSellerBalance(Order $order): bool
     {
         return strtolower(trim((string) $order->platform)) === 'tiktokshop'
-            && strtolower(trim((string) data_get($order->fee_details, 'source'))) === 'settled';
+            && TiktokEscrowAmountResolver::isSettled($order->fee_details);
     }
 
     /** @return array<int, string> */

@@ -28,6 +28,7 @@ class OrderFinancialBreakdownService
         'refund_administration_fee_amount' => 'Biaya administrasi refund',
         'smart_promotion_fee_amount' => 'Biaya Smart Promotion',
         'gmv_max_ad_fee_amount' => 'Biaya iklan GMV Max',
+        'vn_fix_infrastructure_fee' => 'Biaya platform',
     ];
 
     private const TIKTOK_TAXES = [
@@ -38,6 +39,14 @@ class OrderFinancialBreakdownService
         'import_vat_amount' => 'PPN impor',
         'gst_amount' => 'Pajak GST',
         'sst_amount' => 'Pajak SST',
+        'article_22_income_tax_withheld' => 'PPh 22',
+    ];
+
+    private const SHIPPING_SUBTOTAL_KEYS = [
+        'final_shipping_fee',
+        'shipping_cost_amount',
+        'est_shipping_cost_amount',
+        'shipping_fee_amount',
     ];
 
     private const SHOPEE_DEDUCTIONS = [
@@ -139,6 +148,11 @@ class OrderFinancialBreakdownService
         } else {
             $components = $this->reconcile($components, $grossAmount, $escrowAmount, $details !== [], $source);
         }
+
+        // The platform total already carries net shipping. Keep it in the
+        // reconciliation check so hiding the subtotal cannot create a fake fee.
+        $components = array_filter($components, fn (array $component) =>
+            ! in_array($component['key'], self::SHIPPING_SUBTOTAL_KEYS, true));
 
         return [
             'gross_amount' => $grossAmount,
@@ -328,16 +342,22 @@ class OrderFinancialBreakdownService
         $this->appendFirstAvailable($components, $source, ['service_fee_amount', 'service_fee'], 'Biaya layanan', '-');
         $this->appendFirstAvailable($components, $source, ['campaign_service_fee_amount'], 'Biaya layanan kampanye', '-');
         $this->appendFirstAvailable($components, $source, ['logistics_service_fee_amount'], 'Biaya layanan logistik', '-');
-        $this->appendFirstAvailable($components, $source, ['shipping_cost_amount', 'est_shipping_cost_amount', 'shipping_fee_amount'], 'Biaya pengiriman', '-');
+        $shipping = $source['shipping_cost_amount'] ?? $source['est_shipping_cost_amount'] ?? null;
+        if (is_numeric($shipping)) {
+            $this->appendComponent($components, 'shipping_cost_amount', 'Biaya pengiriman', $shipping, (float) $shipping > 0 ? '+' : '-');
+        } else {
+            $this->appendFirstAvailable($components, $source, ['shipping_fee_amount'], 'Biaya pengiriman', '-');
+        }
         $this->appendFirstAvailable($components, $source, ['pph_22_amount'], 'PPh 22 0,5%', '-');
         $this->appendFirstAvailable($components, $source, ['tax_amount', 'withholding_tax_amount', 'pit_amount'], 'Pajak penghasilan (PPh)', '-');
         $this->appendFirstAvailable($components, $source, ['seller_discount_amount'], 'Diskon penjual', '-');
         $this->appendFirstAvailable($components, $source, ['refund_amount'], 'Refund pembeli', '-');
 
         $hasDetailedFee = collect($components)->contains(
-            fn (array $component) => str_contains($component['key'], 'fee')
+            fn (array $component) => ! in_array($component['key'], self::SHIPPING_SUBTOTAL_KEYS, true)
+                && (str_contains($component['key'], 'fee')
                 || str_contains($component['key'], 'commission')
-                || str_contains($component['key'], 'tax')
+                || str_contains($component['key'], 'tax'))
         );
 
         if (! $hasDetailedFee) {

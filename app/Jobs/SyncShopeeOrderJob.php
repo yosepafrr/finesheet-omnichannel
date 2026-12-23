@@ -30,6 +30,8 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
 
     public $maxExceptions = 3;
 
+    public $backoff = 60;
+
     public $timeout = 300;
 
     public $uniqueFor = 1800;
@@ -112,6 +114,7 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
         foreach ($stores as $store) {
             try {
                 $accessToken = $shopee->ensureValidToken($store);
+                $missingOrderCount = 0;
 
                 $cursorDate = $this->timeFrom !== null
                     ? Carbon::createFromTimestamp($this->timeFrom, 'UTC')
@@ -148,11 +151,6 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
                         continue;
                     }
 
-                    $orderSnMap = [];
-                    foreach ($orders['response']['order_list'] as $listItem) {
-                        $orderSnMap[$listItem['order_sn']] = $listItem['order_status'] ?? null;
-                    }
-
                     $orderSnList = array_column($orders['response']['order_list'], 'order_sn');
                     $chunks = array_chunk($orderSnList, 50);
                     $escrowOrderSns = [];
@@ -163,54 +161,19 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
 
                         $detailsResponse = $shopee->getOrderDetails($store, $chunk);
 
-                        if (empty($detailsResponse['response']['order_list'])) {
-                            $apiError = $detailsResponse['error'] ?? null;
-                            Log::warning("No order details for store {$store->id}, saving with minimal data", [
-                                'order_sns' => $chunk,
-                                'api_error' => $apiError ?? 'unknown',
-                                'api_message' => $detailsResponse['message'] ?? 'unknown',
+                        $details = ShopeeService::orderDetailsForSync($detailsResponse, $chunk);
+                        $missing = array_diff($chunk, array_keys($details));
+                        if ($missing !== []) {
+                            $missingOrderCount += count($missing);
+                            Log::warning('Shopee order details missing or incomplete', [
+                                'store_id' => $store->id,
+                                'missing_count' => count($missing),
+                                'api_error' => $detailsResponse['error'] ?? null,
+                                'request_id' => $detailsResponse['request_id'] ?? null,
                             ]);
-                            // Save orders with minimal data when details API fails
-                            foreach ($chunk as $orderSn) {
-                                try {
-                                    $orderModel = Order::updateOrCreate(
-                                        ['order_sn' => $orderSn],
-                                        [
-                                            'store_id' => $store->id,
-                                            'platform' => 'Shopee',
-                                            'order_time' => now(),
-                                            'order_status' => $orderSnMap[$orderSn] ?? null,
-                                        ]
-                                    );
-
-                                    // Buat package dummy agar job logistik tetap bisa mengecek status resi
-                                    OrderPackage::firstOrCreate(
-                                        [
-                                            'order_id' => $orderModel->id,
-                                            'package_id' => $orderModel->order_sn,
-                                        ],
-                                        [
-                                            'platform' => 'Shopee',
-                                        ]
-                                    );
-
-                                    // OrderCreated notification moved to Order::saved model event
-                                } catch (\Throwable $e) {
-                                    Log::error("Error saving minimal order {$orderSn}", ['message' => $e->getMessage()]);
-                                }
-                            }
-
-                            if (! empty($apiError)) {
-                                throw new \RuntimeException(
-                                    "Shopee order detail API failed: {$apiError} - "
-                                    .($detailsResponse['message'] ?? 'unknown error')
-                                );
-                            }
-
-                            continue;
                         }
 
-                        foreach ($detailsResponse['response']['order_list'] as $detail) {
+                        foreach ($details as $detail) {
                             try {
                                 $cancelSource = $detail['cancel_by'] ?? null;
                                 $cancelReason = $detail['cancel_reason'] ?? null;
@@ -226,15 +189,13 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
                                         'store_id' => $store->id,
                                         'platform' => 'Shopee',
                                         'booking_sn' => $detail['booking_sn'] ?? null,
-                                        'order_status' => $detail['order_status'] ?? null,
+                                        'order_status' => $detail['order_status'],
                                         'cancel_source' => $cancelSource,
                                         'cancel_reason' => $cancelReason,
                                         'buyer_cancel_reason' => $buyerCancelReason,
                                         'normalized_cancel_category' => $normalizedCancelCategory,
-                                        'order_time' => isset($detail['create_time'])
-                                            ? Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone'))
-                                            : now(),
-                                        'cod' => $detail['cod'] ?? null,
+                                        'order_time' => Carbon::createFromTimestamp($detail['create_time'])->setTimezone(config('app.timezone')),
+                                        ...isset($detail['cod']) ? ['cod' => $detail['cod']] : [],
                                         'ship_by_date' => isset($detail['ship_by_date'])
                                             ? Carbon::createFromTimestamp($detail['ship_by_date'])->setTimezone(config('app.timezone'))
                                             : null,
@@ -355,6 +316,10 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
                             ]);
                         }
                     }
+                }
+
+                if ($missingOrderCount > 0) {
+                    throw new \RuntimeException("Shopee order sync incomplete for store {$store->id}: {$missingOrderCount} orders require valid details");
                 }
 
                 Log::info("Sync finished for store {$store->id}");

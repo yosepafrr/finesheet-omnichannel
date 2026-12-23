@@ -123,7 +123,7 @@ class OrderFinancialBreakdownServiceTest extends TestCase
         }
     }
 
-    public function test_shopee_shipping_uses_final_net_balance_or_actual_cost_but_never_estimates(): void
+    public function test_shopee_shipping_reconciles_without_showing_a_shipping_subtotal(): void
     {
         $order = new Order([
             'platform' => 'Shopee', 'order_selling_price' => 100000, 'escrow_amount' => 97500,
@@ -133,9 +133,8 @@ class OrderFinancialBreakdownServiceTest extends TestCase
             ],
         ]);
         $result = $this->service()->forOrder($order);
-        $this->assertCount(1, $result['components']);
-        $this->assertSame(2500.0, $result['components'][0]['amount']);
-        $this->assertSame('-', $result['components'][0]['operator']);
+        $this->assertSame([], $result['components']);
+        $this->assertSame(97500.0, $result['escrow_amount']);
         $this->assertSame(0.0, $result['reconciliation_difference']);
 
         $details = $order->fee_details;
@@ -149,6 +148,36 @@ class OrderFinancialBreakdownServiceTest extends TestCase
         $result = $this->service()->forOrder($order);
         $this->assertSame([], $result['components']);
         $this->assertSame(-2500.0, $result['reconciliation_difference']);
+    }
+
+    public function test_tiktok_keeps_platform_escrow_and_hides_net_shipping_and_raw_fee_codes(): void
+    {
+        $order = new Order([
+            'platform' => 'Tiktokshop',
+            'order_selling_price' => 100000,
+            'escrow_amount' => 117750,
+            'fee_details' => [
+                'source' => 'settled',
+                'transactions' => [[
+                    'revenue_amount' => '100000',
+                    'shipping_cost_amount' => '19500',
+                    'fee_tax_amount' => '-1750',
+                    'fee_tax_breakdown' => [
+                        'fee' => ['vn_fix_infrastructure_fee' => '-1250'],
+                        'tax' => ['article_22_income_tax_withheld' => '-500'],
+                    ],
+                ]],
+            ],
+        ]);
+
+        $result = $this->service()->forOrder($order);
+        $components = collect($result['components'])->keyBy('key');
+
+        $this->assertSame(117750.0, $result['escrow_amount']);
+        $this->assertSame('Biaya platform', $components['vn_fix_infrastructure_fee']['label']);
+        $this->assertSame('PPh 22', $components['article_22_income_tax_withheld']['label']);
+        $this->assertFalse($components->has('shipping_cost_amount'));
+        $this->assertFalse($components->has('platform_adjustment'));
     }
 
     public function test_shopee_unmatched_service_rules_do_not_replace_api_total(): void
