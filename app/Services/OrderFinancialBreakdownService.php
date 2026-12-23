@@ -39,7 +39,7 @@ class OrderFinancialBreakdownService
         'import_vat_amount' => 'PPN impor',
         'gst_amount' => 'Pajak GST',
         'sst_amount' => 'Pajak SST',
-        'article_22_income_tax_withheld' => 'PPh 22',
+        'article_22_income_tax_withheld' => 'PPh 22 0,5%',
     ];
 
     private const SHIPPING_SUBTOTAL_KEYS = [
@@ -140,6 +140,9 @@ class OrderFinancialBreakdownService
         }, $components);
 
         $reconciliationDifference = 0.0;
+        if ($this->escrowService->excludedShipping($order) !== 0.0) {
+            $components = $this->withoutShippingSubtotal($components);
+        }
         if ($isShopee) {
             $computed = $grossAmount + collect($components)->sum(
                 fn (array $component) => $component['operator'] === '+' ? $component['amount'] : -$component['amount']
@@ -149,15 +152,10 @@ class OrderFinancialBreakdownService
             $components = $this->reconcile($components, $grossAmount, $escrowAmount, $details !== [], $source);
         }
 
-        // The platform total already carries net shipping. Keep it in the
-        // reconciliation check so hiding the subtotal cannot create a fake fee.
-        $components = array_filter($components, fn (array $component) =>
-            ! in_array($component['key'], self::SHIPPING_SUBTOTAL_KEYS, true));
-
         return [
             'gross_amount' => $grossAmount,
             'escrow_amount' => $escrowAmount,
-            'components' => array_values($components),
+            'components' => $this->withoutShippingSubtotal($components),
             'is_affiliate' => $affiliateAmount > 0,
             'affiliate_percentage' => $affiliatePercentage,
             'has_platform_details' => $details !== [],
@@ -213,15 +211,7 @@ class OrderFinancialBreakdownService
             );
         }
 
-        // A final shipping balance already includes shipping credits and costs.
-        // Only derive it from actual costs when the platform has not supplied it.
-        $finalShippingFee = $income['final_shipping_fee'] ?? null;
-        if (! is_numeric($finalShippingFee) && is_numeric($income['actual_shipping_fee'] ?? null)) {
-            $finalShippingFee = (float) ($income['buyer_paid_shipping_fee'] ?? 0)
-                + (float) ($income['shopee_shipping_rebate'] ?? 0)
-                + (float) ($income['shipping_fee_discount_from_3pl'] ?? 0)
-                - (float) $income['actual_shipping_fee'];
-        }
+        $finalShippingFee = $this->escrowService->shopeeNetShipping($details);
         if (is_numeric($finalShippingFee) && abs((float) $finalShippingFee) > 0.0001) {
             $operator = (float) $finalShippingFee < 0 ? '-' : '+';
             $this->appendComponent(
@@ -234,6 +224,12 @@ class OrderFinancialBreakdownService
         }
 
         return $components;
+    }
+
+    private function withoutShippingSubtotal(array $components): array
+    {
+        return array_values(array_filter($components, fn (array $component) =>
+            ! in_array($component['key'], self::SHIPPING_SUBTOTAL_KEYS, true)));
     }
 
     private function appendShopeeServiceFees(array &$components, array $income, mixed $total): bool

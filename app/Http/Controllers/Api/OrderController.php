@@ -501,6 +501,7 @@ class OrderController extends Controller
             );
             $financialBreakdown['display_escrow_amount'] = ! $financialBreakdown['has_financial_correction']
                 && abs((float) $financialBreakdown['escrow_amount']) < 0.0001
+                && $escrowService->excludedShipping($order) === 0.0
                 && (float) $financialBreakdown['sale_escrow_amount'] > 0
                     ? (float) $financialBreakdown['sale_escrow_amount']
                     : (float) $financialBreakdown['escrow_amount'];

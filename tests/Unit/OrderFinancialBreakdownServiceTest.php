@@ -175,9 +175,32 @@ class OrderFinancialBreakdownServiceTest extends TestCase
 
         $this->assertSame(117750.0, $result['escrow_amount']);
         $this->assertSame('Biaya platform', $components['vn_fix_infrastructure_fee']['label']);
-        $this->assertSame('PPh 22', $components['article_22_income_tax_withheld']['label']);
+        $this->assertSame('PPh 22 0,5%', $components['article_22_income_tax_withheld']['label']);
         $this->assertFalse($components->has('shipping_cost_amount'));
         $this->assertFalse($components->has('platform_adjustment'));
+    }
+
+    public function test_active_tiktok_escrow_excludes_shipping_credit_from_the_estimate(): void
+    {
+        $order = new Order([
+            'platform' => 'Tiktokshop', 'order_status' => 'AWAITING_COLLECTION',
+            'order_selling_price' => 189000, 'escrow_amount' => 165249,
+            'fee_details' => [
+                'source' => 'unsettled',
+                'transactions' => [[
+                    'est_revenue_amount' => '189000',
+                    'est_settlement_amount' => '165249',
+                    'est_shipping_cost_amount' => '19500',
+                    'est_fee_tax_amount' => '-43251',
+                ]],
+            ],
+        ]);
+
+        $result = $this->service()->forOrder($order);
+        $this->assertSame(145749.0, $result['escrow_amount']);
+        $this->assertFalse(collect($result['components'])->contains('key', 'platform_adjustment'));
+        $this->assertFalse(collect($result['components'])->contains('key', 'shipping_cost_amount'));
+        $this->assertSame(165249, (int) $order->escrow_amount);
     }
 
     public function test_shopee_unmatched_service_rules_do_not_replace_api_total(): void

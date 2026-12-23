@@ -238,6 +238,7 @@ class MarketplaceEscrowSnapshotService
     {
         $amount = $this->orderEscrowService->amount($order);
         if (abs($amount) < 0.01
+            && $this->orderEscrowService->excludedShipping($order) === 0.0
             && ! $this->orderEscrowService->hasReturnOrFailedDelivery($order)
             && (float) $order->sale_escrow_amount > 0) {
             return (float) $order->sale_escrow_amount;

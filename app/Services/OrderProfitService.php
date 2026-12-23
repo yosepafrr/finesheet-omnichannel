@@ -68,6 +68,7 @@ class OrderProfitService
             );
             $displayEscrowAmount = ! $this->escrowService->hasReturnOrFailedDelivery($order)
                 && abs($escrowAmount) < 0.0001
+                && $this->escrowService->excludedShipping($order) === 0.0
                 && $saleEscrow['amount'] > 0
                     ? $saleEscrow['amount']
                     : $escrowAmount;

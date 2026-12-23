@@ -65,6 +65,11 @@ class OrderEscrowService
 
     public function amount(Order $order): float
     {
+        return round($this->platformAmount($order) - $this->excludedShipping($order), 2);
+    }
+
+    private function platformAmount(Order $order): float
+    {
         $amount = $order->escrow_amount;
         $adjustedAmount = $order->escrow_amount_after_adjustment;
 
@@ -78,6 +83,65 @@ class OrderEscrowService
         }
 
         return (float) ($amount ?? $adjustedAmount ?? 0);
+    }
+
+    public function excludedShipping(Order $order): float
+    {
+        $platformAmount = $this->platformAmount($order);
+        if (abs($platformAmount) < 0.0001) {
+            return 0.0;
+        }
+
+        $details = $order->fee_details ?? [];
+        $platform = strtolower((string) $order->platform);
+        $shipping = match ($platform) {
+            'shopee' => $this->shopeeNetShipping($details) ?? 0.0,
+            'tiktokshop' => $this->tiktokEstimatedShipping($details, $platformAmount),
+            default => 0.0,
+        };
+
+        if ($shipping !== 0.0 && in_array($this->category($order), [self::CATEGORY_NEEDS_SHIPPING, self::CATEGORY_SHIPPED], true)) {
+            return $shipping;
+        }
+
+        return 0.0;
+    }
+
+    private function tiktokEstimatedShipping(array $details, float $platformAmount): float
+    {
+        if (($details['source'] ?? null) !== 'unsettled') {
+            return 0.0;
+        }
+
+        $estimatedAmount = 0.0;
+        $shipping = 0.0;
+        foreach ($details['transactions'] ?? [] as $transaction) {
+            if (! is_array($transaction) || ! is_numeric($transaction['est_settlement_amount'] ?? null)) {
+                continue;
+            }
+            $estimatedAmount += (float) $transaction['est_settlement_amount'];
+            $netShipping = $transaction['est_shipping_cost_amount'] ?? $transaction['shipping_cost_amount'] ?? null;
+            $shipping += is_numeric($netShipping) ? (float) $netShipping : 0.0;
+        }
+
+        // Only remove shipping that is part of the same per-order estimate.
+        return abs($estimatedAmount - $platformAmount) < 0.01 ? $shipping : 0.0;
+    }
+
+    public function shopeeNetShipping(array $details): ?float
+    {
+        $income = is_array($details['order_income'] ?? null) ? $details['order_income'] : $details;
+        if (is_numeric($income['final_shipping_fee'] ?? null)) {
+            return (float) $income['final_shipping_fee'];
+        }
+        if (! is_numeric($income['actual_shipping_fee'] ?? null)) {
+            return null;
+        }
+
+        return (float) ($income['buyer_paid_shipping_fee'] ?? 0)
+            + (float) ($income['shopee_shipping_rebate'] ?? 0)
+            + (float) ($income['shipping_fee_discount_from_3pl'] ?? 0)
+            - (float) $income['actual_shipping_fee'];
     }
 
     public function needsShopeeFinanceRefresh(Order $order): bool
