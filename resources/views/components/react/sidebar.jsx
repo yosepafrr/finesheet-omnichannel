@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "@/navigation";
 import { useLanguage } from "@/localization/LanguageContext";
 import FinesheetLogo from "@/components/FinesheetLogo";
+import { LockKeyhole } from "lucide-react";
 
 export default function Sidebar({ isMobileOpen, closeMobile, access }) {
     const normalizedRoute = useLocation().split(/[?#]/)[0];
@@ -80,6 +81,16 @@ export default function Sidebar({ isMobileOpen, closeMobile, access }) {
     const expandListClass = (menuKey, subPaths) =>
         `w-full group flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-300 relative text-sm text-slate-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800/50 hover:text-[#304674] dark:hover:text-blue-400
         ${(openSubmenus[menuKey] || isSubmenuActive(subPaths)) ? "bg-slate-50 dark:bg-slate-800/30 text-[#304674] dark:text-blue-400 font-medium" : "font-medium"}`;
+
+    const simulationLock = (path) => {
+        if (!access?.simulation?.restricted_routes?.includes(path)) return null;
+        return (
+            <span title={nav.simulatedRestriction} className={sidebarCollapsed ? "absolute right-1 top-1" : "ml-auto shrink-0"}>
+                <LockKeyhole size={sidebarCollapsed ? 11 : 14} aria-hidden="true" />
+                <span className="sr-only">{nav.simulatedRestriction}</span>
+            </span>
+        );
+    };
 
     const renderTooltip = (text) => {
         if (!sidebarCollapsed) return null;
@@ -185,6 +196,7 @@ export default function Sidebar({ isMobileOpen, closeMobile, access }) {
                                 {nav.stock}
                             </span>
                         )}
+                        {simulationLock("/stock-management")}
                         {renderTooltip(nav.stock)}
                     </a>}
 
@@ -253,30 +265,34 @@ export default function Sidebar({ isMobileOpen, closeMobile, access }) {
                                 {can('finance.profit.view') && <a
                                     href="/profit-tracker"
                                     onClick={handleNav}
-                                    className={submenuItemClass('/profit-tracker')}
+                                    className={submenuItemClass('/profit-tracker') + " flex items-center gap-2"}
                                 >
                                     {nav.profit}
+                                    {simulationLock("/profit-tracker")}
                                 </a>}
                                 {can('finance.payable.manage') && <a
                                     href="/payable"
                                     onClick={handleNav}
-                                    className={submenuItemClass('/payable')}
+                                    className={submenuItemClass('/payable') + " flex items-center gap-2"}
                                 >
                                     {nav.suppliers}
+                                    {simulationLock("/payable")}
                                 </a>}
                                 {can('finance.cashflow.manage') && <a
                                     href="/balance-sheet"
                                     onClick={handleNav}
-                                    className={submenuItemClass('/balance-sheet')}
+                                    className={submenuItemClass('/balance-sheet') + " flex items-center gap-2"}
                                 >
                                     {nav.balance}
+                                    {simulationLock("/balance-sheet")}
                                 </a>}
                                 {can('finance.cashflow.manage') && <a
                                     href="/cashflow"
                                     onClick={handleNav}
-                                    className={submenuItemClass('/cashflow')}
+                                    className={submenuItemClass('/cashflow') + " flex items-center gap-2"}
                                 >
                                     {nav.cashflow}
+                                    {simulationLock("/cashflow")}
                                 </a>}
 {/* 
                                 <a
@@ -293,11 +309,17 @@ export default function Sidebar({ isMobileOpen, closeMobile, access }) {
                     {access?.is_owner_mode && (
                         <>
                             <div className="my-4 border-t border-slate-100 dark:border-slate-800 mx-2"></div>
-                            <a href="/team-access" onClick={handleNav} className={navItemClass('/team-access')}>
+                            <a href="/subscription" onClick={handleNav} className={navItemClass('/subscription')}>
+                                <span className="material-symbols-rounded text-xl shrink-0">workspace_premium</span>
+                                {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">{nav.subscription}</span>}
+                                {renderTooltip(nav.subscription)}
+                            </a>
+                            {access.canFeature("operators") && <a href="/team-access" onClick={handleNav} className={navItemClass('/team-access')}>
                                 <span className="material-symbols-rounded text-xl shrink-0">admin_panel_settings</span>
                                 {!sidebarCollapsed && <span className="font-medium whitespace-nowrap text-sm">{nav.team}</span>}
+                                {simulationLock("/team-access")}
                                 {renderTooltip(nav.team)}
-                            </a>
+                            </a>}
                         </>
                     )}
 

@@ -54,6 +54,9 @@ class SyncStoreLogisticsJob implements ShouldQueue, ShouldBeUnique
             return;
         }
 
+        if (! $store->isWithinPlan()) {
+            return;
+        }
         $logistics->prepare($store->id);
         $packageIds = $logistics->packageIds($store->id);
 

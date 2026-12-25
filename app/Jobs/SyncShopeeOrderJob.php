@@ -100,6 +100,9 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
         }
         $stores = $query->get();
         if ($stores->isEmpty()) {
+            if ($this->syncContext === 'resume') {
+                throw new \RuntimeException('Toko Shopee tidak tersedia untuk sinkronisasi ulang.');
+            }
             Log::info('No Shopee stores found');
 
             return;
@@ -112,6 +115,12 @@ class SyncShopeeOrderJob implements ShouldBeUnique, ShouldQueue
         $intervalDays = 15;
 
         foreach ($stores as $store) {
+            if (! $store->isWithinPlan()) {
+                if ($this->syncContext === 'resume') {
+                    throw new \RuntimeException('Toko Shopee berada di luar batas paket.');
+                }
+                continue;
+            }
             try {
                 $accessToken = $shopee->ensureValidToken($store);
                 $missingOrderCount = 0;

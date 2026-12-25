@@ -36,7 +36,9 @@ class OrderController extends Controller
         $request->validate(['sort_by' => ['nullable', Rule::in(array_keys(OrderListSortService::OPTIONS))]]);
         $sortBy = $request->input('sort_by') ?: 'created_newest';
         $canViewFinance = $access->allows($request, 'orders.finance.view');
-        $stores = $user->stores()->withoutGlobalScope('marketplace')->get();
+        $activeIds = app(\App\Services\PlanAccess::class)->activeStoreIds($user);
+        $stores = $user->stores()->withoutGlobalScope('marketplace')
+            ->where(fn ($q) => $q->whereIn('id', $activeIds)->orWhere('platform', 'Manual'))->get();
         $storeIds = $stores->pluck('id');
 
         $baseQuery = Order::whereIn('store_id', $storeIds);
@@ -414,7 +416,9 @@ class OrderController extends Controller
     ) {
         $user = Auth::user();
         $canViewFinance = $access->allows($request, 'orders.finance.view');
-        $stores = $user->stores()->withoutGlobalScope('marketplace')->pluck('id');
+        $activeIds = app(\App\Services\PlanAccess::class)->activeStoreIds($user);
+        $stores = $user->stores()->withoutGlobalScope('marketplace')
+            ->where(fn ($q) => $q->whereIn('id', $activeIds)->orWhere('platform', 'Manual'))->pluck('id');
 
         $order = Order::with(['orderProducts.product', 'returns.items', 'store', 'packages'])
             ->whereIn('store_id', $stores)

@@ -285,14 +285,14 @@ class OrderFulfillmentController extends Controller
     private function ownedOrder(int $id): Order
     {
         return Order::with(['store', 'packages'])
-            ->whereIn('store_id', Auth::user()->stores()->pluck('id'))
+            ->whereIn('store_id', app(\App\Services\PlanAccess::class)->activeStoreIds(Auth::user()))
             ->findOrFail($id);
     }
 
     private function ownedOrders(array $ids)
     {
         $orders = Order::with(['store', 'packages'])
-            ->whereIn('store_id', Auth::user()->stores()->pluck('id'))
+            ->whereIn('store_id', app(\App\Services\PlanAccess::class)->activeStoreIds(Auth::user()))
             ->whereIn('id', $ids)
             ->get();
         abort_unless($orders->count() === count(array_unique($ids)), 404);

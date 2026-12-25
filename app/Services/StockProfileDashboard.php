@@ -57,7 +57,7 @@ class StockProfileDashboard
         }
 
         $pendingQuantities = [];
-        Order::query()->whereIn('store_id', $user->stores()->select('stores.id'))
+        Order::query()->whereIn('store_id', app(PlanAccess::class)->activeStoreIds($user))
             ->whereIn('order_status', $includeEscrow ? $this->orders->realtimeStatuses() : $this->orders->needsShippingStatuses())
             ->with(['returns', 'packages', 'store', 'orderProducts'])
             ->chunkById(200, function ($orders) use (&$metrics, &$pendingQuantities, $variants, $user, $includeEscrow) {

@@ -20,7 +20,7 @@ class MarketplaceEscrowSnapshotService
      */
     public function forUser(User $user, ?array $includedCategories = null): array
     {
-        $stores = $user->stores()->orderBy('store_name')->get();
+        $stores = $user->stores()->whereIn('id', app(PlanAccess::class)->activeStoreIds($user))->orderBy('store_name')->get();
         if ($stores->isEmpty()) {
             return [
                 'total' => 0.0,

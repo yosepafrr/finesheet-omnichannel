@@ -92,6 +92,13 @@ return [
         'api_version' => env('TIKTOK_ADS_API_VERSION', 'v2.0'),
     ],
 
+    'midtrans' => [
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'signature_secret' => env('MIDTRANS_SIGNATURE_SECRET_KEY'),
+        'production' => env('MIDTRANS_PRODUCTION', false),
+    ],
+
     'shipping_labels' => [
         'pdfunite_binary' => env('PDFUNITE_BINARY'),
         'cache_ttl_days' => (int) env('SHIPPING_LABEL_CACHE_TTL_DAYS', 14),

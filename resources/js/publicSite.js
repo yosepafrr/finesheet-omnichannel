@@ -16,6 +16,7 @@ export const PUBLIC_ROUTES = [
     "/forgot-password",
     "/reset-password",
     "/register",
+    "/pricing",
     "/privacy-policy",
     "/terms-of-service",
     "/tiktok-ads-integration",

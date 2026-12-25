@@ -78,6 +78,7 @@ class MasterProductController extends Controller
 
         $baseQuery = MasterProductVariant::query()
             ->where('user_id', $userId)
+            ->when(! $this->bundlesAllowed($request), fn ($query) => $query->where('is_bundle', false))
             ->whereHas('masterProduct', fn (Builder $query) => $query->where('source', 'manual'));
 
         $variants = $this->applyCatalogFilters(
@@ -135,6 +136,9 @@ class MasterProductController extends Controller
             ->whereHas('masterProduct', fn (Builder $query) => $query->where('source', 'manual'));
 
         $this->stockProfileScope = $access->stockProfileIds($request);
+        if (! $this->bundlesAllowed($request)) {
+            $baseQuery->where('is_bundle', false);
+        }
         $access->scopeStock($baseQuery, $this->stockProfileScope);
         if (isset($data['stock_profile_id'])) {
             $profileId = (int) $data['stock_profile_id'];
@@ -216,7 +220,7 @@ class MasterProductController extends Controller
                     'count' => $count,
                 ])
                 ->values(),
-            'suppliers' => Supplier::query()
+            'suppliers' => ! $access->allows($request, 'products.supplier.manage') ? [] : Supplier::query()
                 ->where('user_id', $userId)
                 ->when($scope !== null, fn ($query) => $query->whereIn('id', $allVariants->pluck('supplier_id')->filter()->unique()))
                 ->orderBy('name')
@@ -236,6 +240,7 @@ class MasterProductController extends Controller
 
         $query = MasterProductVariant::query()
             ->where('user_id', $request->user()->id)
+            ->when(! $this->bundlesAllowed($request), fn ($query) => $query->where('is_bundle', false))
             ->whereHas('masterProduct', fn (Builder $builder) => $builder->where('source', 'manual'));
         $query = $this->applyCatalogFilters(
             $query,
@@ -273,6 +278,8 @@ class MasterProductController extends Controller
                 ->orderBy('variant_name')
                 ->with($this->variantRelations(withProduct: false))])
             ->findOrFail($id);
+
+        $this->checkBundles($request, $product->variants);
 
         return response()->json($this->formatProduct($product));
     }
@@ -434,7 +441,7 @@ class MasterProductController extends Controller
         ]);
         $user = $request->user();
         $productIds = collect($data['product_ids'])->map(fn ($id) => (int) $id)->values();
-        $storeIds = $user->stores()->pluck('id');
+        $storeIds = app(\App\Services\PlanAccess::class)->activeStoreIds($user);
         $productsById = Product::query()
             ->whereIn('store_id', $storeIds)
             ->whereIn('id', $productIds)
@@ -545,11 +552,11 @@ class MasterProductController extends Controller
 
                     $variant = $targetProduct->variants()->create([
                         'user_id' => $user->id,
-                        'supplier_id' => $entry['supplier_id'],
+                        'supplier_id' => app(\App\Services\PlanAccess::class)->allows($user, 'supplier') ? $entry['supplier_id'] : null,
                         'sku' => $entry['sku'],
                         'variant_name' => $entry['variant_name'],
                         'barcode' => null,
-                        'hpp' => $entry['hpp'],
+                        'hpp' => app(\App\Services\PlanAccess::class)->allows($user, 'hpp') ? $entry['hpp'] : 0,
                         'stock' => $entry['stock'],
                         'is_active' => true,
                         'is_bundle' => false,
@@ -1405,6 +1412,7 @@ class MasterProductController extends Controller
         ?Collection $existingVariants = null
     ): array {
         $existingVariants ??= collect();
+        $this->canViewHpp = $access->allows($request, 'products.hpp.view');
         $canEditHpp = $access->allows($request, 'products.hpp.edit');
         $canManageStock = $access->allows($request, 'products.stock.manage');
         $stockScope = $access->stockProfileIds($request);
@@ -1536,11 +1544,22 @@ class MasterProductController extends Controller
         }
     }
 
+    private function bundlesAllowed(Request $request): bool
+    {
+        return app(\App\Services\PlanAccess::class)->allows($request->user(), 'bundles');
+    }
+
+    private function checkBundles(Request $request, Collection $variants): void
+    {
+        abort_if($variants->contains('is_bundle', true) && ! $this->bundlesAllowed($request), 403, 'SKU bundle tersedia di paket Business.');
+    }
+
     private function ownedProduct(Request $request, int $id): MasterProduct
     {
         return MasterProduct::query()
             ->where('user_id', $request->user()->id)
             ->where('source', 'manual')
+            ->when(! $this->bundlesAllowed($request), fn ($query) => $query->whereDoesntHave('variants', fn ($variants) => $variants->where('is_bundle', true)))
             ->findOrFail($id);
     }
 
@@ -1553,6 +1572,7 @@ class MasterProductController extends Controller
             ->with('masterProduct')
             ->get();
 
+        $this->checkBundles($request, $variants);
         if ($variants->count() !== count($variantIds)) {
             throw ValidationException::withMessages([
                 'variant_ids' => 'Sebagian SKU master tidak ditemukan atau tidak dapat diakses.',
@@ -1654,7 +1674,12 @@ class MasterProductController extends Controller
     {
         $product ??= $variant->masterProduct;
         $group = $variant->syncGroup;
-        $members = ($group?->members ?? collect())->filter(fn ($member) => $member->canPushStock());
+        $plans = app(\App\Services\PlanAccess::class);
+        $owner = request()->user();
+        $activeStores = $plans->activeStoreIds($owner);
+        $showSupplier = $plans->allows($owner, 'supplier');
+        $showProfiles = $plans->allows($owner, 'stock_profiles');
+        $members = ($group?->members ?? collect())->filter(fn ($member) => $member->canPushStock() && in_array($member->store_id, $activeStores, true));
         $stores = $members->groupBy('store_id')->map(function (Collection $storeMembers) {
             $status = collect(['failed', 'pending', 'idle', 'synced'])
                 ->first(fn ($candidate) => $storeMembers->contains('sync_status', $candidate)) ?? 'idle';
@@ -1695,11 +1720,11 @@ class MasterProductController extends Controller
                 ->map(fn (string $key) => mb_strtoupper($key))
                 ->values(),
             'barcode' => $variant->barcode,
-            'supplier_id' => $variant->supplier_id,
-            'supplier_name' => $variant->supplier?->name,
-            'stock_profile_id' => $variant->stock_profile_id,
-            'stock_profile_name' => $variant->stockProfile?->name,
-            'stock_profile_kind' => $variant->stockProfile?->kind,
+            'supplier_id' => $showSupplier ? $variant->supplier_id : null,
+            'supplier_name' => $showSupplier ? $variant->supplier?->name : null,
+            'stock_profile_id' => $showProfiles ? $variant->stock_profile_id : null,
+            'stock_profile_name' => $showProfiles ? $variant->stockProfile?->name : null,
+            'stock_profile_kind' => $showProfiles ? $variant->stockProfile?->kind : null,
             'marketplace_stock' => $variant->isDropship()
                 ? $members->map(fn ($member) => $member->variant_product_id ? $member->variant?->stock : $member->product?->stock)
                     ->filter(fn ($stock) => $stock !== null)->min()

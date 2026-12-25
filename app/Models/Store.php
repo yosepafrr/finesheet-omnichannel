@@ -10,6 +10,7 @@ class Store extends Model
     {
         // Internal order sources are not authorized marketplace stores.
         static::addGlobalScope('marketplace', fn ($query) => $query->where('stores.platform', '!=', 'Manual'));
+        static::addGlobalScope('linked', fn ($query) => $query->whereNull('stores.plan_unlinked_at'));
         static::creating(function (Store $store) {
             $normalizedPlatform = strtolower(preg_replace('/[\s_-]+/', '', (string) $store->platform));
 
@@ -50,6 +51,11 @@ class Store extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function isWithinPlan(): bool
+    {
+        return app(\App\Services\PlanAccess::class)->storeAllowed($this);
     }
 
     public function orders()

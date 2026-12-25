@@ -55,6 +55,9 @@ class SyncShopeeAdsSpendJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        if (! $store->isWithinPlan() || ! app(\App\Services\PlanAccess::class)->allows($store->user, 'profit_tracker')) {
+            return;
+        }
         $date = Carbon::createFromFormat('!Y-m-d', $this->spendDate, 'Asia/Jakarta');
         $spend = $syncService->syncDay($store, $date);
 

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\AccessControlService;
+use App\Services\PlanAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,7 +16,7 @@ class EnforceAccessProfile
 
     public function handle(Request $request, Closure $next): Response
     {
-        $this->access->profile($request);
+        $profile = $this->access->profile($request);
 
         if ($this->access->isRevoked($request)) {
             Auth::guard('web')->logout();
@@ -28,22 +29,15 @@ class EnforceAccessProfile
             ], 401);
         }
 
-        if ($this->access->isOwnerMode($request)) {
-            return $next($request);
-        }
-
-        $permission = $this->requiredPermission($request);
-
-        if ($permission === false) {
-            return $next($request);
-        }
-
-        if (! is_string($permission) || ! $this->access->allows($request, $permission)) {
+        $permission = $this->access->isOwnerMode($request) ? false : $this->requiredPermission($request);
+        if ($permission !== false && (! is_string($permission) || ! $this->access->allows($request, $permission))) {
             return response()->json([
                 'message' => 'Profil aktif tidak memiliki izin untuk melakukan tindakan ini.',
                 'required_permission' => $permission,
             ], 403);
         }
+
+        app(PlanAccess::class)->request($request, $profile);
 
         return $next($request);
     }

@@ -27,6 +27,22 @@ Artisan::command('stock:snapshot {--user_id= : Batasi ke satu owner}', function 
 
 Schedule::command('stock:snapshot')->dailyAt('23:55')->timezone(config('app.timezone'))->withoutOverlapping();
 
+Schedule::call(fn () => app(\App\Services\AccountNotifications::class)->sendPaymentReminders())
+    ->dailyAt('07:00')->timezone('Asia/Jakarta')->name('account-payment-reminders')->withoutOverlapping();
+
+Schedule::call(function () {
+    $selection = app(\App\Services\StorePlanSelection::class);
+    Store::query()->select('user_id')->groupBy('user_id')
+        ->havingRaw('COUNT(*) > 2 OR COUNT(plan_sync_from) > 0')
+        ->orderBy('user_id')->pluck('user_id')->each(function ($ownerId) use ($selection) {
+            try {
+                $selection->reconcile($ownerId);
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        });
+})->everyFiveMinutes()->name('reconcile-store-plans')->withoutOverlapping();
+
 Schedule::call(function () {
     \App\Models\ShopeeBoostSetting::where('enabled', true)
         ->where(fn ($q) => $q->whereNull('next_check_at')->orWhere('next_check_at', '<=', now()))

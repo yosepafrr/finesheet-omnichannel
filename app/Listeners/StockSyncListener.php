@@ -89,7 +89,8 @@ class StockSyncListener
             }
 
             $userId = $order->store?->user_id;
-            if (! $userId) {
+            if (! $userId || ! $order->store->isWithinPlan()
+                || ! app(\App\Services\PlanAccess::class)->allows($order->store->user, 'stock_sync')) {
                 return;
             }
 

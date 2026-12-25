@@ -36,7 +36,7 @@ class ProfitController extends Controller
         ]);
 
         $user = Auth::user();
-        $allStores = $user->stores()->orderBy('store_name')->get();
+        $allStores = $user->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($user))->orderBy('store_name')->get();
         $selectedStoreId = $request->filled('store_id') ? (int) $request->query('store_id') : null;
 
         if ($selectedStoreId !== null && ! $allStores->contains('id', $selectedStoreId)) {
@@ -227,7 +227,7 @@ class ProfitController extends Controller
             'store_id' => 'nullable|integer',
         ]);
         $user = Auth::user();
-        $allStores = $user->stores()->orderBy('store_name')->get();
+        $allStores = $user->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($user))->orderBy('store_name')->get();
         $selectedStoreId = $request->filled('store_id') ? (int) $request->query('store_id') : null;
 
         if ($selectedStoreId !== null && ! $allStores->contains('id', $selectedStoreId)) {

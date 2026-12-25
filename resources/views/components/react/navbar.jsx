@@ -6,6 +6,7 @@ import axios from "axios";
 import { getDefaultAccessRoute } from "../../../js/contexts/AccessContext";
 import { navigate } from "@/navigation";
 import { languages, useLanguage } from "@/localization/LanguageContext";
+import AccountBell from "@/components/AccountBell";
 import FinesheetSelect from "@/components/ui/FinesheetSelect";
 import FinesheetLogo from "@/components/FinesheetLogo";
 
@@ -106,7 +107,7 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
     return (
         <>
         <nav className="relative z-20 lg:z-30 w-full h-16 sm:h-[55px] bg-white/90 backdrop-blur-md dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 shadow-sm transition-all duration-300">
-            <div className="h-full mx-auto px-3 sm:px-6 lg:px-8">
+            <div className="h-full mx-auto px-2 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-full">
                     {/* --- KIRI: Menu Mobile & Logo --- */}
                     <div className="flex items-center gap-1.5 sm:gap-3">
@@ -121,16 +122,24 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                             <Menu className="w-6 h-6" />
                         </button>
 
-                        <a
-                            href="/"
-                            className="shrink-0 rounded-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]"
-                        >
-                            <FinesheetLogo className="w-[4.5rem] min-[360px]:w-[5.25rem] sm:w-24" />
-                        </a>
+                        <div className="flex shrink-0 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                            <a
+                                href="/"
+                                className="rounded-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]"
+                            >
+                                <FinesheetLogo className="w-16 min-[360px]:w-[5.25rem] sm:w-24" />
+                            </a>
+                            {access?.plan_access && (
+                                <span className="whitespace-nowrap rounded-sm bg-[#e1eaf3] px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-[#304674] dark:bg-[#2c3f54] dark:text-[#dbeaf8] sm:px-2 sm:py-1 sm:text-xs">
+                                    {access.plan_access.simulation ? `Simulasi ${access.plan_access.name}` : access.plan_access.name}
+                                </span>
+                            )}
+                        </div>
                     </div>
 
                     {/* --- KANAN: Theme Toggle & Profil --- */}
-                    <div className="flex items-center gap-1 sm:gap-4">
+                    <div className="flex items-center gap-0.5 min-[360px]:gap-1 sm:gap-3">
+                        {!access?.loading && access?.is_owner_mode && <AccountBell />}
                         <button
                             onClick={toggleDark}
                             className="p-2 text-slate-500 hover:text-[#304674] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors active:scale-95 focus:outline-none"
@@ -166,7 +175,7 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                             icon={Languages}
                             compact
                             showOptionIcons={false}
-                            className="w-[5.25rem] shrink-0 sm:w-24"
+                            className="w-[4.5rem] shrink-0 min-[360px]:w-[5.25rem] sm:w-24"
                             triggerClassName="gap-1.5 px-1.5 [&_.fs-select-icon]:size-5 sm:gap-2 sm:px-2"
                             menuMinWidth={172}
                         />
@@ -179,7 +188,7 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                                 onClick={() => setIsProfileOpen((open) => !open)}
                                 aria-label={account.menu}
                                 aria-expanded={isProfileOpen}
-                                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                                className="flex items-center gap-1 rounded-lg px-1 py-1.5 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:gap-2 sm:px-2.5"
                             >
                                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#304674] text-xs font-bold text-white">
                                     {accountLabel.charAt(0).toUpperCase()}
@@ -199,7 +208,7 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                                         <p className="text-sm font-bold text-slate-900 dark:text-white">{accountLabel}</p>
                                     </div>
 
-                                    {access?.is_owner_mode ? (
+                                    {access?.is_owner_mode && access.canFeature("operators") && (
                                         <div className="p-2">
                                             <p className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400">{account.switchMode}</p>
                                             {(access?.available_profiles || []).map((profile) => (
@@ -210,7 +219,8 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                                             ))}
                                             {(access?.available_profiles || []).length === 0 && <p className="px-3 py-2 text-xs text-slate-400">{account.noOperator}</p>}
                                         </div>
-                                    ) : (
+                                    )}
+                                    {!access?.is_owner_mode && (
                                         <div className="p-2">
                                             <button type="button" onClick={() => { setIsProfileOpen(false); setIsOwnerModalOpen(true); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
                                                 <LockKeyhole className="h-4 w-4 text-amber-500" />
@@ -219,8 +229,8 @@ export default function Navigation({ onMenuClick, isMenuOpen, access }) {
                                         </div>
                                     )}
 
-                                    <div className="border-t border-slate-100 p-2 dark:border-slate-800">
-                                        {access?.is_owner_mode && <a href="/team-access" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><Settings className="h-4 w-4" />{nav.team}</a>}
+                                    <div className={`p-2 ${!access?.is_owner_mode || access.canFeature("operators") ? "border-t border-slate-100 dark:border-slate-800" : ""}`}>
+                                        {access?.is_owner_mode && access.canFeature("operators") && <a href="/team-access" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><Settings className="h-4 w-4" />{nav.team}</a>}
                                         {access?.is_owner_mode && <a href="/profile" onClick={() => setIsProfileOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"><User className="h-4 w-4" />{account.ownerProfile}</a>}
                                         <button type="button" onClick={() => { setIsProfileOpen(false); setIsLogoutModalOpen(true); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><LogOut className="h-4 w-4" />{account.logout}</button>
                                     </div>

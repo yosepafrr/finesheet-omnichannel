@@ -42,6 +42,9 @@ class SyncTiktokReturnJob implements ShouldQueue
                 return;
             }
 
+            if (! $store->isWithinPlan()) {
+                return;
+            }
             Log::info("Starting SyncTiktokReturnJob for Store ID: {$store->id}");
 
             $hasMore = true;

@@ -18,12 +18,16 @@ class ShopeeBoostController extends Controller
 {
     private function ownedStore(Request $request, int $storeId): Store
     {
-        return $request->user()->stores()->where('platform', 'Shopee')->findOrFail($storeId);
+        $store = $request->user()->stores()->where('platform', 'Shopee')->findOrFail($storeId);
+        abort_unless($store->isWithinPlan(), 403, 'Toko ini berada di luar batas paket.');
+
+        return $store;
     }
 
     public function index(Request $request)
     {
-        $stores = $request->user()->stores()->where('platform', 'Shopee')->get(['id', 'store_name']);
+        $stores = $request->user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))
+            ->where('platform', 'Shopee')->get(['id', 'store_name']);
         $ids = $stores->pluck('id');
         $settings = ShopeeBoostSetting::whereIn('store_id', $ids)->get()->keyBy('store_id');
         $entries = ShopeeProductBoost::whereIn('store_id', $ids)
@@ -109,7 +113,12 @@ class ShopeeBoostController extends Controller
                 ]);
                 ShopeeProductBoost::where('store_id', $store->id)->update(['selected' => false]);
                 foreach ($data['item_ids'] as $id) {
-                    ShopeeProductBoost::updateOrCreate(['store_id' => $store->id, 'item_id' => $id], ['selected' => true]);
+                    $entry = ShopeeProductBoost::firstOrNew(['store_id' => $store->id, 'item_id' => $id]);
+                    $entry->selected = true;
+                    if ($data['enabled'] && ! $entry->boost_started_at) {
+                        $entry->boost_started_at = now();
+                    }
+                    $entry->save();
                 }
             });
         } finally {

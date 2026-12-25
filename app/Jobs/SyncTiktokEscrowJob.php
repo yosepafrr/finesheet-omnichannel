@@ -75,7 +75,7 @@ class SyncTiktokEscrowJob implements ShouldBeUnique, ShouldQueue
         OrderEscrowService $escrowService,
     ): void {
         $store = Store::find($this->storeId);
-        if (! $store || $store->platform !== 'Tiktokshop') {
+        if (! $store || $store->platform !== 'Tiktokshop' || ! $store->isWithinPlan()) {
             Log::warning('TikTok Escrow Sync Failed: Store not found or invalid', ['store_id' => $this->storeId]);
 
             return;

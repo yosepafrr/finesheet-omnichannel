@@ -310,7 +310,12 @@ class StockSyncService
 
     private function dispatchMemberUpdates(SkuSyncGroup $group, int $stock): int
     {
-        $members = $group->members()->with(['product', 'variant'])->get()
+        $owner = \App\Models\User::find($group->user_id);
+        $plans = app(PlanAccess::class);
+        if (! $owner || ! $plans->allows($owner, 'stock_sync')) {
+            return 0;
+        }
+        $members = $group->members()->whereIn('store_id', $plans->activeStoreIds($owner))->with(['product', 'variant'])->get()
             ->filter(fn ($member) => $member->canPushStock());
         foreach ($members as $member) {
             $member->update(['sync_status' => 'pending', 'sync_requested_at' => now(), 'last_sync_error' => null]);

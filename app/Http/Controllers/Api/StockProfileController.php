@@ -22,6 +22,9 @@ class StockProfileController extends Controller
         $allowedIds = $access->stockProfileIds($request);
         $userId = $request->user()->id;
         $canViewProfiles = $access->allows($request, 'stock.profiles.view');
+        if (! app(\App\Services\PlanAccess::class)->allows($request->user(), 'stock_profiles')) {
+            return response()->json(['profiles' => [], 'include_unclassified' => false, 'unclassified' => null]);
+        }
         $includeUnclassified = $allowedIds === null || in_array(0, $allowedIds, true);
 
         return response()->json([

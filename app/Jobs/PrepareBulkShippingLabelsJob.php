@@ -36,7 +36,13 @@ class PrepareBulkShippingLabelsJob implements ShouldQueue
         $this->updateStatus('processing', 2, 'Memeriksa pesanan yang dipilih.');
 
         try {
+            $owner = \App\Models\User::findOrFail($this->userId);
+            $plans = app(\App\Services\PlanAccess::class);
+            if (! $plans->allows($owner, 'bulk_shipping')) {
+                throw new RuntimeException('Cetak resi massal memerlukan paket Starter atau lebih tinggi.');
+            }
             $orders = Order::with(['store', 'packages', 'orderProducts'])
+                ->whereIn('store_id', $plans->activeStoreIds($owner))
                 ->whereHas('store', fn ($query) => $query->where('user_id', $this->userId))
                 ->whereIn('id', $this->orderIds)
                 ->get()

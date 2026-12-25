@@ -26,7 +26,9 @@ class DashboardService
         $end = $today->copy()->endOfDay();
 
         $user = auth()->user();
-        $stores = Store::where('user_id', $user->id)->get();
+        $plans = app(PlanAccess::class);
+        $canViewProfit = $plans->allows($user, 'profit_tracker');
+        $stores = Store::where('user_id', $user->id)->whereIn('id', $plans->activeStoreIds($user))->get();
         $storeIds = $stores->pluck('id');
         $activeStoreCount = $stores->filter(function (Store $store) {
             return $store->shop_expired_at
@@ -111,9 +113,9 @@ class DashboardService
         return [
             'perlu_dikirim_count' => $perluDikirimCount,
             'gmv_today' => (float) $todayOrders->sum(fn (Order $order) => $this->grossOrderValue($order)),
-            'profit_today' => (float) ($todayPoint['profit_amount'] ?? 0),
+            'profit_today' => $canViewProfit ? (float) ($todayPoint['profit_amount'] ?? 0) : null,
             'order_trend' => $orderTrend,
-            'profit_trend' => $profitTrend,
+            'profit_trend' => $canViewProfit ? $profitTrend : [],
             'platform_distribution' => $platformDistribution,
             'store_count' => $stores->count(),
             'active_store_count' => $activeStoreCount,

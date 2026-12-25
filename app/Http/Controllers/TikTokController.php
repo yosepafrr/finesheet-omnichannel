@@ -75,20 +75,20 @@ class TikTokController extends Controller
         $platformShopId = $shopList[0]['id'] ?? null;
         $shopName = $shopList[0]['name'] ?? 'Toko TikTok';
 
-        $store = Auth::user()->stores()->updateOrCreate(
-            ['shopee_shop_id' => $shopId], // Reusing shopee_shop_id for tiktok shop_id/cipher to save schema
-            [
-                'platform' => 'Tiktokshop',
-                'platform_shop_id' => $platformShopId,
-                'store_name' => $shopName,
-                'access_token' => $accessToken,
-                'refresh_token' => $refreshToken,
-                'token_expired_at' => $tokenExpiredAt,
-                'shop_expired_at' => $shopExpiredAt,
-            ]
-        );
+        $store = app(\App\Services\StorePlanSelection::class)->connect(Auth::user(), (string) $shopId, [
+            'platform' => 'Tiktokshop',
+            'platform_shop_id' => $platformShopId,
+            'store_name' => $shopName,
+            'access_token' => $accessToken,
+            'refresh_token' => $refreshToken,
+            'token_expired_at' => $tokenExpiredAt,
+            'shop_expired_at' => $shopExpiredAt,
+        ]);
+        if (! $store) {
+            return redirect('/stores')->with('error', 'Batas toko paket Anda sudah tercapai.');
+        }
 
-        Log::info('TikTok - Store saved', ['store' => $store]);
+        Log::info('TikTok - Store saved', ['store_id' => $store->id]);
 
         SyncTiktokProductJob::dispatch($store->id)->onQueue('products');
         $initialOrderSync->dispatch($store);
@@ -212,7 +212,7 @@ class TikTokController extends Controller
         }
     }
 
-    public function syncOrders($store, TiktokService $tiktok, $timeFrom, $timeTo)
+    public function syncOrders($store, TiktokService $tiktok, $timeFrom, $timeTo, bool $strict = false)
     {
         try {
             $hasMore = true;
@@ -223,6 +223,9 @@ class TikTokController extends Controller
 
             while ($hasMore) {
                 $response = $tiktok->getOrderList($store, $timeFrom, $timeTo, $pageToken);
+                if ($strict && (! isset($response['data']) || (int) ($response['code'] ?? 0) !== 0)) {
+                    throw new \RuntimeException('TikTok tidak mengembalikan daftar pesanan yang valid.');
+                }
                 $orders = $response['data']['orders'] ?? [];
 
                 $pageToken = $response['data']['next_page_token'] ?? '';
@@ -356,6 +359,9 @@ class TikTokController extends Controller
             Log::info("TikTok - Successfully synced {$totalSynced} orders.");
         } catch (\Exception $e) {
             Log::error('TikTok - Sync Orders Failed', ['error' => $e->getMessage()]);
+            if ($strict) {
+                throw $e;
+            }
         }
     }
 }

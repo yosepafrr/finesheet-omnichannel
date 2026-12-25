@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AccessActivityLog;
 use App\Models\AccessProfile;
 use App\Services\AccessControlService;
+use App\Services\PlanAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -17,14 +18,25 @@ class AccessSessionController extends Controller
     public function context(Request $request, AccessControlService $access): JsonResponse
     {
         $profile = $access->profile($request);
+        $plans = app(PlanAccess::class);
+        $owner = $request->user();
+        $plan = $plans->account($owner);
+        $operatorIds = $plans->activeOperatorIds($owner);
+        $available = ! $profile || in_array($profile->id, $operatorIds, true);
 
         return response()->json([
             'is_owner_mode' => $profile === null,
             'display_name' => $profile === null ? $request->user()->name : null,
             'active_profile' => $profile,
-            'permissions' => $profile ? $access->effectivePermissions($profile) : $access->allowedPermissions(),
+            'plan_access' => $plan,
+            'simulation' => $plan['simulation'] ? $plan : null,
+            'operator_available' => $available,
+            'permissions' => $available ? array_values(array_filter(
+                $profile ? $access->effectivePermissions($profile) : $access->allowedPermissions(),
+                fn ($permission) => $plans->allowsPermission($owner, $permission),
+            )) : [],
             'available_profiles' => $profile === null
-                ? $request->user()->accessProfiles()->where('is_active', true)->orderBy('name')->get()
+                ? $owner->accessProfiles()->whereIn('id', $operatorIds)->orderBy('name')->get()
                 : [],
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -34,6 +46,8 @@ class AccessSessionController extends Controller
         abort_unless($access->isOwnerMode($request), 403, 'Kembali ke mode Owner sebelum memilih operator lain.');
 
         $validated = $request->validate(['profile_id' => ['required', 'integer']]);
+        abort_unless(in_array((int) $validated['profile_id'], app(PlanAccess::class)->activeOperatorIds($request->user()), true),
+            403, 'Profil operator ini berada di luar batas paket.');
         $profile = $request->user()->accessProfiles()
             ->whereKey($validated['profile_id'])
             ->where('is_active', true)

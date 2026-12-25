@@ -1,3 +1,4 @@
+import { useAccess } from "../contexts/AccessContext";
 import ModalOverlay from "@/components/ui/ModalOverlay";
 import { useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
@@ -117,7 +118,12 @@ function SkeletonCard() {
 }
 
 export default function StoreList() {
+    const access = useAccess();
+    const plan = access.plan_access;
+
     const [stores, setStores] = useState([]);
+    const locked = plan?.store_selection_locked || stores.some(store => store.selection_locked);
+    const atLimit = plan && !plan.simulation && stores.length >= plan.store_limit;
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState("all");
     const [search, setSearch] = useState("");
@@ -182,9 +188,18 @@ export default function StoreList() {
             <div className="mx-auto min-w-0 max-w-[1600px] space-y-3 sm:space-y-4">
                 <header className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-xl font-bold text-[#304674] dark:text-[#c6d6ed] sm:text-2xl">Toko Anda</h1>
-                    <ConnectMenu />
+                    {atLimit ? <span className="text-sm font-semibold text-[#604d37] dark:text-[#f2e6d3]">Batas {plan.store_limit} toko tercapai</span> : <ConnectMenu />}
                 </header>
 
+                {access.is_owner_mode && !locked && stores.length > 2 && <StorePlanPicker
+                    stores={stores} limited={plan?.store_limit === 2}
+                    onSave={async store_ids => {
+                        const response = await axios.put("/api/stores/plan-selection", { store_ids, confirm_selection: true });
+                        setStores(response.data);
+                        setFilter("all");
+                        setSearch("");
+                    }}
+                />}
                 <OrderSyncStatus syncs={syncs} recentlyCompleted={recentlyCompleted} />
 
                 <section aria-label="Ringkasan toko" className="grid gap-2.5 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-4">
@@ -262,15 +277,16 @@ export default function StoreList() {
                                             {connections.find(({ slug }) => slug === platformSlug(store.platform))?.name || store.platform}
                                         </p>
                                         <StoreOrderSyncStatus sync={syncsByStore[String(store.id)]} />
+                                        {store.plan_resuming && <span className="text-xs font-semibold text-[#304674] dark:text-[#dbeaf8]">Menyinkronkan pesanan selama jeda</span>}
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-700 sm:justify-end sm:gap-3 sm:border-t-0 sm:pt-0">
-                                    <StatusPill isActive={store.is_active} />
+                                    {store.plan_active === false ? <span className="rounded-sm bg-[#f0e8da] px-2 py-1 text-xs font-semibold text-[#604d37] dark:bg-[#453a2d] dark:text-[#f2e6d3]">Di luar batas paket</span> : <StatusPill isActive={store.is_active} />}
                                     <div className="flex items-center gap-1.5">
-                                        <a href={`/connect/${platformSlug(store.platform)}`} className={`${quietAction} ${focusRing}`}>
+                                        {store.plan_active !== false && <a href={`/connect/${platformSlug(store.platform)}`} className={`${quietAction} ${focusRing}`}>
                                             <RefreshCw size={14} aria-hidden="true" /> Otorisasi ulang
-                                        </a>
-                                        <button
+                                        </a>}
+                                        {!(locked && store.plan_preferred) && <button
                                             type="button"
                                             aria-label={`Hapus toko ${store.store_name}`}
                                             title="Hapus toko"
@@ -278,7 +294,7 @@ export default function StoreList() {
                                             className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-rose-200/80 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 ${focusRing}`}
                                         >
                                             <Trash2 size={15} aria-hidden="true" />
-                                        </button>
+                                        </button>}
                                     </div>
                                 </div>
                             </article>
@@ -332,3 +348,4 @@ export default function StoreList() {
         </AppLayout>
     );
 }
+import StorePlanPicker from "../components/StorePlanPicker";

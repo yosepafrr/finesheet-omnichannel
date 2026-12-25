@@ -77,6 +77,9 @@ class SyncTiktokOrderJob implements ShouldQueue, ShouldBeUnique
         }
         $stores = $query->get();
         if ($stores->isEmpty()) {
+            if ($this->syncContext === 'resume') {
+                throw new \RuntimeException('Toko TikTok tidak tersedia untuk sinkronisasi ulang.');
+            }
             Log::info('No Tiktok stores found');
             return;
         }
@@ -88,9 +91,15 @@ class SyncTiktokOrderJob implements ShouldQueue, ShouldBeUnique
         $intervalDays = 14; // Tiktok limit is usually 14-30 days per request
 
         foreach ($stores as $store) {
+            if (! $store->isWithinPlan()) {
+                if ($this->syncContext === 'resume') {
+                    throw new \RuntimeException('Toko TikTok berada di luar batas paket.');
+                }
+                continue;
+            }
             try {
                 if ($this->timeFrom !== null && $this->timeTo !== null) {
-                    $controller->syncOrders($store, $tiktokService, $this->timeFrom, $this->timeTo);
+                    $controller->syncOrders($store, $tiktokService, $this->timeFrom, $this->timeTo, $this->syncContext === 'resume');
                     continue;
                 }
 
@@ -166,6 +175,9 @@ class SyncTiktokOrderJob implements ShouldQueue, ShouldBeUnique
                     'store_id' => $store->id,
                     'error' => $e->getMessage(),
                 ]);
+                if ($this->syncContext === 'resume') {
+                    throw $e;
+                }
             }
         }
         

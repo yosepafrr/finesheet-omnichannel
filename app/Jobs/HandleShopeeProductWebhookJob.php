@@ -49,6 +49,9 @@ class HandleShopeeProductWebhookJob implements ShouldBeUnique, ShouldQueue
             ->where('shopee_shop_id', $this->shopId)
             ->first();
 
+        if ($store && ! $store->isWithinPlan()) {
+            return;
+        }
         if (! $store) {
             Log::warning("Shopee Store not found for shop_id: {$this->shopId}");
 

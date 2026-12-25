@@ -33,6 +33,11 @@ class ArrangeOrderShipmentJob implements ShouldBeUnique, ShouldQueue
     public function handle(OrderFulfillmentService $fulfillment): void
     {
         $order = Order::with(['store', 'packages'])->findOrFail($this->orderId);
+        if (! $order->store?->isWithinPlan()) {
+            $order->update(['fulfillment_status' => 'failed', 'fulfillment_error' => 'Toko di luar batas paket.']);
+
+            return;
+        }
 
         $order->forceFill([
             'fulfillment_status' => 'processing',

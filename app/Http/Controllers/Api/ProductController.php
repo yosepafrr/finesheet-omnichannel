@@ -21,7 +21,8 @@ class ProductController extends Controller
     {
         $user = Auth::user();
         $canViewHpp = $access->allows($request, 'products.hpp.view');
-        $storeOptions = $user->stores()->get(['stores.id', 'store_name', 'platform']);
+        $storeOptions = $user->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($user))
+            ->get(['stores.id', 'store_name', 'platform']);
         $selectedStoreId = $request->integer('store_id');
         $stores = $selectedStoreId > 0
             ? $storeOptions->where('id', $selectedStoreId)->values()
@@ -55,7 +56,8 @@ class ProductController extends Controller
             $statusCounts['all'] += (int) $row->total;
         }
 
-        $serializeProduct = function (Product $product) use ($canViewHpp, $hppService) {
+        $canViewSupplier = $access->allows($request, 'products.supplier.manage');
+        $serializeProduct = function (Product $product) use ($canViewHpp, $hppService, $canViewSupplier) {
             $hpp = $canViewHpp ? $hppService->productDetails($product) : null;
 
             return [
@@ -69,8 +71,8 @@ class ProductController extends Controller
                 'hpp' => $hpp['hpp'] ?? null,
                 'hpp_source' => $hpp['source'] ?? null,
                 'master_product_variant_id' => $hpp['master_variant_id'] ?? null,
-                'supplier_id' => $product->supplier_id,
-                'supplier_name' => $product->supplier?->name,
+                'supplier_id' => $canViewSupplier ? $product->supplier_id : null,
+                'supplier_name' => $canViewSupplier ? $product->supplier?->name : null,
                 'image' => $product->image,
                 'variants' => $product->variantProducts->map(function ($variant) use ($canViewHpp, $hppService) {
                     $hpp = $canViewHpp ? $hppService->variantDetails($variant) : null;
@@ -150,7 +152,7 @@ class ProductController extends Controller
             'store_options' => $storeOptions->values(),
             'listing_status_counts' => $statusCounts,
             'can_view_hpp' => $canViewHpp,
-            'suppliers' => Supplier::query()
+            'suppliers' => ! $access->allows($request, 'products.supplier.manage') ? [] : Supplier::query()
                 ->where('user_id', $user->id)
                 ->orderBy('name')
                 ->get(['id', 'name']),
@@ -180,7 +182,7 @@ class ProductController extends Controller
                 Rule::exists('suppliers', 'id')->where('user_id', $user->id),
             ],
         ]);
-        $storeIds = $user->stores()->pluck('id');
+        $storeIds = collect(app(\App\Services\PlanAccess::class)->activeStoreIds($user));
         $products = Product::query()
             ->whereIn('store_id', $storeIds)
             ->whereIn('id', $data['product_ids'])
@@ -261,7 +263,7 @@ class ProductController extends Controller
 
         // Verify ownership
         $user = Auth::user();
-        $storeIds = $user->stores()->pluck('id');
+        $storeIds = collect(app(\App\Services\PlanAccess::class)->activeStoreIds($user));
         if (! $storeIds->contains($product->store_id)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
@@ -287,7 +289,7 @@ class ProductController extends Controller
 
         // Verify ownership through product -> store
         $user = Auth::user();
-        $storeIds = $user->stores()->pluck('id');
+        $storeIds = collect(app(\App\Services\PlanAccess::class)->activeStoreIds($user));
         $product = Product::find($variant->product_id);
 
         if (! $product || ! $storeIds->contains($product->store_id)) {
@@ -316,7 +318,7 @@ class ProductController extends Controller
         ]);
 
         $user = Auth::user();
-        $storeIds = $user->stores()->pluck('id');
+        $storeIds = collect(app(\App\Services\PlanAccess::class)->activeStoreIds($user));
 
         $variants = VariantProduct::whereIn('id', $request->variant_ids)->get();
 

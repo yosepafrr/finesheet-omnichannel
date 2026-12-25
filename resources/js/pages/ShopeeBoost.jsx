@@ -70,6 +70,7 @@ function ProductPicker({ store, onClose, onSave }) {
 }
 
 export default function ShopeeBoost() {
+    const plan = useAccess().plan_access;
     const [stores, setStores] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -106,6 +107,9 @@ export default function ShopeeBoost() {
     return <AppLayout>
         <div className="space-y-5 text-gray-800 dark:text-slate-100">
             <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-bold">Naikkan Produk Shopee</h1><p className="mt-1 text-sm text-gray-500">{stores.length} toko / {stores.filter((s) => s.enabled).length} otomatisasi aktif</p></div><div className="w-full sm:w-64"><FinesheetSelect value={filter} onChange={setFilter} ariaLabel="Filter toko" icon="storefront" options={[{ value: "all", label: "Semua toko Shopee" }, ...stores.map((s) => ({ value: String(s.id), label: s.name }))]} /></div></header>
+            {plan?.boost_days && !plan.simulation && <p className="text-sm text-[#304674] dark:text-[#dbeaf8]">
+                Paket {plan.name} memberi waktu {plan.boost_days} hari sejak aktivasi pertama tiap produk{plan.boost_count ? ` atau maksimal ${plan.boost_count} kali berhasil, mana yang tercapai lebih dulu` : ""}.
+            </p>}
             {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>{error}</span><button onClick={load} className={secondary}><RefreshCw size={14} />Coba lagi</button></div>}
             {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-md border border-blue-100 bg-blue-50 p-3 text-xs text-[#374673]"><span>{notice}</span><button aria-label="Tutup pesan" onClick={() => setNotice("")}><X size={16} /></button></div>}
             {loading ? <div className="flex h-48 items-center justify-center gap-2 text-sm text-gray-500"><LoaderCircle size={20} className="animate-spin" />Memuat produk...</div> : !stores.length ? <div className="border-y border-gray-200 py-16 text-center"><p className="font-semibold">Belum ada toko Shopee terhubung</p><a href="/stores" className={`${primary} mt-4`}><Plus size={15} />Hubungkan toko</a></div> : stores.filter((s) => filter === "all" || String(s.id) === filter).map((store) => <section key={store.id} className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -128,3 +132,4 @@ export default function ShopeeBoost() {
         {picker && <ProductPicker store={picker} onClose={() => setPicker(null)} onSave={(ids) => save(picker, ids, picker.enabled && ids.length > 0)} />}
     </AppLayout>;
 }
+import { useAccess } from "../contexts/AccessContext";

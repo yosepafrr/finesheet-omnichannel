@@ -26,6 +26,7 @@ axios.interceptors.response.use(
 
 // Lazy load pages
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const StoreList = lazy(() => import('./pages/StoreList'));
 const ProductList = lazy(() => import('./pages/ProductList'));
@@ -47,11 +48,13 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 const TiktokAdsIntegration = lazy(() => import('./pages/TiktokAdsIntegration'));
 const TeamAccess = lazy(() => import('./pages/TeamAccess'));
+const Subscription = lazy(() => import('./pages/Subscription'));
 const FulfillmentSettings = lazy(() => import('./pages/FulfillmentSettings'));
 
 // Route config
 const routes = {
     '/': LandingPage,
+    '/pricing': PricingPage,
     '/dashboard': Dashboard,
     '/stores': StoreList,
     '/products': ProductList,
@@ -64,6 +67,7 @@ const routes = {
     '/cashflow': Cashflow,
     '/profile': Profile,
     '/team-access': TeamAccess,
+    '/subscription': Subscription,
     '/fulfillment-settings': FulfillmentSettings,
     '/login': Login,
     '/forgot-password': ForgotPassword,
@@ -92,7 +96,7 @@ function GlobalBanner() {
         .then(res => {
             const data = res.data;
             if (Array.isArray(data)) {
-                const hasDisconnected = data.some(s => !s.is_active);
+                const hasDisconnected = data.some(s => s.plan_active !== false && !s.is_active);
                 setDisconnectedStores(hasDisconnected);
             }
         })
@@ -102,7 +106,7 @@ function GlobalBanner() {
     if (!disconnectedStores || !visible) return null;
 
     return (
-        <div className="fixed inset-x-4 top-4 z-[9999] mx-auto max-w-2xl motion-safe:animate-[storeBannerEnter_0.3s_ease-out]">
+        <div className="fixed inset-x-4 top-[4.5rem] z-[9999] mx-auto max-w-2xl motion-safe:animate-[storeBannerEnter_0.3s_ease-out] sm:top-16 [body:has([data-account-alert])_&]:hidden">
             <div className="flex flex-col gap-3 rounded-xl border border-[#e7dccb] border-l-4 border-l-[#b28d60] bg-[#f8f4ec] px-3 py-3 shadow-md sm:flex-row sm:items-center sm:justify-between sm:px-4 dark:border-[#5b4b3b] dark:border-l-[#b28d60] dark:bg-[#39332b]">
                 <div className="flex min-w-0 items-start gap-2.5" role="alert">
                     <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#f0e8da] text-[#805a32] dark:bg-[#504233] dark:text-[#efc891]">
@@ -423,7 +427,7 @@ class ErrorBoundary extends React.Component {
     }
 }
 
-function AccessDenied({ permission, homeRoute }) {
+function AccessDenied({ permission, homeRoute, planName, unavailable }) {
     return (
         <AppLayout>
             <div className="flex min-h-[65vh] items-center justify-center p-4">
@@ -433,12 +437,14 @@ function AccessDenied({ permission, homeRoute }) {
                     </div>
                     <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Akses dibatasi</h1>
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                        Profil aktif tidak memiliki izin untuk membuka halaman ini.
+                        {unavailable ? "Profil ini melebihi batas paket. Gunakan menu akun untuk kembali ke mode Owner."
+                            : planName ? `Fitur ini tidak tersedia di paket ${planName}.`
+                            : "Profil aktif tidak memiliki izin untuk membuka halaman ini."}
                     </p>
                     <p className="mt-3 text-xs font-medium text-slate-400">{permission}</p>
-                    <button type="button" onClick={() => navigate(homeRoute)} className="mt-6 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white">
-                        Buka halaman utama operator
-                    </button>
+                    {!unavailable && <button type="button" onClick={() => navigate(homeRoute)} className="mt-6 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white">
+                        {homeRoute === "/subscription" ? "Lihat langganan" : "Buka halaman utama"}
+                    </button>}
                 </div>
             </div>
         </AppLayout>
@@ -504,7 +510,7 @@ function App() {
                 ? '/products'
                 : currentRoute;
     const requiredPermission = stockManagementMatch ? 'stock.skus.view' : PAGE_PERMISSIONS[baseRoute];
-    const ownerOnlyRoute = ["/profile", "/team-access"].includes(baseRoute);
+    const ownerOnlyRoute = ["/profile", "/team-access", "/subscription"].includes(baseRoute);
     const deniedByPermission = !isPublicRoute && !access.loading && requiredPermission && !access.can(requiredPermission);
 
     useEffect(() => {
@@ -515,6 +521,15 @@ function App() {
         }
     }, [access.homeRoute, currentRoute, deniedByPermission, PageComponent]);
 
+    if (!isPublicRoute && !access.loading && access.operator_available === false) {
+        return <AccessDenied unavailable />;
+    }
+    if (!isPublicRoute && !access.loading && !access.plan_access?.simulation && (
+        access.plan_access?.restricted_routes.includes(baseRoute)
+        || (currentRoute.startsWith("/products/master/") && !access.canFeature("master_sku"))
+    )) {
+        return <AccessDenied planName={access.plan_access?.name} homeRoute={access.is_owner_mode ? "/subscription" : access.homeRoute} />;
+    }
     if (!isPublicRoute && !access.loading && ownerOnlyRoute && !access.is_owner_mode) {
         return <AccessDenied permission="Owner" homeRoute={access.homeRoute} />;
     }

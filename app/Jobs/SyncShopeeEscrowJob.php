@@ -57,7 +57,7 @@ class SyncShopeeEscrowJob implements ShouldBeUnique, ShouldQueue
             ->where('order_sn', $this->orderSn)
             ->first();
 
-        if (! $store || ! $order) {
+        if (! $store || ! $order || ! $store->isWithinPlan()) {
             Log::warning('Shopee escrow sync skipped because store or order was not found', [
                 'store_id' => $this->storeId,
                 'order_sn' => $this->orderSn,

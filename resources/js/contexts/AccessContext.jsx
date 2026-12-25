@@ -83,7 +83,8 @@ export function AccessProvider({ children }) {
         loading,
         refresh,
         homeRoute: getDefaultAccessRoute(context),
-        can: (permission) => !loading && (context.is_owner_mode || hasPermission(context.permissions, permission)),
+        canFeature: (feature) => !loading && (!context.plan_access || context.plan_access.simulation || context.plan_access.features.includes(feature)),
+        can: (permission) => !loading && ((context.is_owner_mode && !context.plan_access) || hasPermission(context.permissions, permission)),
     }), [context, loading, refresh]);
 
     return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;

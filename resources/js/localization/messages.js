@@ -8,7 +8,8 @@ export const messages = {
             dashboard: "Dashboard", stores: "Toko", products: "Produk", stock: "Manajemen Stok",
             boost: "Naikkan Produk", orders: "Daftar Pesanan", fulfillment: "Pengaturan Fulfillment",
             finance: "Keuangan", profit: "Pantau Profit", suppliers: "Transaksi Supplier",
-            balance: "Neraca", cashflow: "Arus Kas", team: "Tim & Hak Akses",
+            balance: "Neraca", cashflow: "Arus Kas", team: "Tim & Hak Akses", subscription: "Langganan",
+            freeSimulation: "Simulasi Free", simulatedRestriction: "Akan terkunci jika batas paket diterapkan",
             copyright: "Hak cipta dilindungi.",
         },
         account: {
@@ -108,7 +109,8 @@ export const messages = {
             dashboard: "Dashboard", stores: "Your Stores", products: "Your Products", stock: "Stock Management",
             boost: "Boost Products", orders: "Order List", fulfillment: "Fulfillment Settings",
             finance: "Finance", profit: "Profit Tracker", suppliers: "Supplier Transactions",
-            balance: "Balance Sheet", cashflow: "Cash Flow", team: "Team & Access",
+            balance: "Balance Sheet", cashflow: "Cash Flow", team: "Team & Access", subscription: "Subscription",
+            freeSimulation: "Free simulation", simulatedRestriction: "Would be locked if plan limits were enforced",
             copyright: "All rights reserved.",
         },
         account: {

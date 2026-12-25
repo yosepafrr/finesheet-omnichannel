@@ -1,3 +1,4 @@
+import { useAccess } from "../contexts/AccessContext";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { CalendarDays, ShoppingCart, Store, TrendingUp, Wallet } from "lucide-react";
@@ -30,7 +31,7 @@ const periods = [7, 14, 30];
 
 const pageSpacing = "mx-auto min-w-0 max-w-[1600px] space-y-3 sm:space-y-4";
 const panel = "min-w-0 rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-800";
-const metricGrid = "grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-4";
+const metricGrid = "grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-4";
 const metricLink = "grid min-w-0 rounded-2xl transition-shadow hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b92b2]";
 const platformColors = { shopee: "#b28d60", tiktokshop: "#6b92b2", tokopedia: "#7e829f", manual: "#476796" };
 const otherPlatformColors = ["#535f7b", "#9b796d", "#7b8c9d"];
@@ -90,6 +91,9 @@ function StoreStatus({ count: total, active, copy, countFormatter }) {
 }
 
 export default function Dashboard() {
+    const showProfit = useAccess().can("finance.profit.view");
+    const summaryGrid = `${metricGrid} ${showProfit ? "xl:grid-cols-4" : "md:grid-cols-3"}`;
+    const storeSpan = showProfit ? "" : "min-[360px]:col-span-2 md:col-span-1";
     const { locale, text: { dashboard: copy, nav } } = useLanguage();
     const { rupiah, compactRupiah, count, compactNumber, shortDate } = useMemo(() => {
         const money = { style: "currency", currency: "IDR" };
@@ -180,24 +184,24 @@ export default function Dashboard() {
                 </header>
 
                 {loading && !stats ? (
-                    <div id="tour-metrics" role="status" className={metricGrid}>
+                    <div id="tour-metrics" role="status" className={summaryGrid}>
                         <span className="sr-only">{copy.loading}</span>
-                        {[1, 2, 3, 4].map((item) => (
-                            <div key={item} aria-hidden="true" className="h-24 animate-pulse rounded-2xl border border-[#d5e0eb] bg-[#eff4f8] dark:border-[#344b63] dark:bg-[#263649]" />
+                        {Array.from({ length: showProfit ? 4 : 3 }, (_, index) => (
+                            <div key={index} aria-hidden="true" className={`h-24 animate-pulse rounded-2xl border border-[#d5e0eb] bg-[#eff4f8] dark:border-[#344b63] dark:bg-[#263649] ${index === 2 ? storeSpan : ""}`} />
                         ))}
                     </div>
                 ) : (
-                    <section id="tour-metrics" aria-label={copy.summary} className={metricGrid}>
+                    <section id="tour-metrics" aria-label={copy.summary} className={summaryGrid}>
                         <a href="/orders" target="_blank" rel="noopener noreferrer" className={metricLink}>
                             <DashboardMetricCard label={copy.toShip} value={stats ? count.format(stats.perlu_dikirim_count) : "—"} icon={ShoppingCart} tone="blue" compact />
                         </a>
                         <a href="/orders" target="_blank" rel="noopener noreferrer" className={metricLink}>
                             <DashboardMetricCard label={copy.gmv} value={stats ? rupiah.format(stats.gmv_today) : "—"} icon={Wallet} tone="slate" compact />
                         </a>
-                        <a href="/profit-tracker" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                        {showProfit && <a href="/profit-tracker" target="_blank" rel="noopener noreferrer" className={metricLink}>
                             <DashboardMetricCard label={copy.profit} value={stats ? rupiah.format(stats.profit_today) : "—"} icon={TrendingUp} tone="navy" compact />
-                        </a>
-                        <a href="/stores" target="_blank" rel="noopener noreferrer" className={metricLink}>
+                        </a>}
+                        <a href="/stores" target="_blank" rel="noopener noreferrer" className={`${metricLink} ${storeSpan}`}>
                             <DashboardMetricCard
                                 label={copy.stores}
                                 value={stats ? count.format(activeStores) + " / " + count.format(storeCount) : "—"}
@@ -228,19 +232,19 @@ export default function Dashboard() {
 
                     {loading && <p className="text-xs text-slate-500 dark:text-slate-400" role="status">{copy.loadingTrends}</p>}
                     <div id="tour-chart" aria-busy={loading} className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-                        <ChartPanel title={copy.profitTitle} description={copy.profitDescription(selectedDays)}>
+                        {showProfit && <ChartPanel title={copy.profitTitle} description={copy.profitDescription(selectedDays)}>
                             {profitTrend.length > 0 ? (
                                 <DashboardChart type="area" options={trendOptions(profitTrend, "#5f83a8", compactRupiah.format, rupiah.format)} series={[{ name: copy.netProfit, data: profitTrend.map((item) => item.profit_amount) }]} />
                             ) : !loading && <EmptyChart>{copy.emptyProfit}</EmptyChart>}
-                        </ChartPanel>
-                        <ChartPanel title={copy.platforms} description={copy.platformDescription}>
+                        </ChartPanel>}
+                        <ChartPanel className={showProfit ? "" : "xl:order-2"} title={copy.platforms} description={copy.platformDescription}>
                             {distribution.length > 0 ? (
                                 <div className="min-w-0 px-3 pb-2 pt-2 sm:px-4">
                                     <ReactApexChart type="donut" height={240} options={distributionOptions} series={distribution.map(({ value }) => value)} />
                                 </div>
                             ) : !loading && <EmptyChart>{copy.emptyPlatforms}</EmptyChart>}
                         </ChartPanel>
-                        <ChartPanel title={copy.orderTrend} description={copy.orderDescription} className="xl:col-span-2">
+                        <ChartPanel title={copy.orderTrend} description={copy.orderDescription} className={showProfit ? "xl:col-span-2" : ""}>
                             {orderTrend.length > 0 ? (
                                 <DashboardChart type="area" options={trendOptions(orderTrend, "#b28d60", (value) => compactNumber.format(value), orderQuantity)} series={[{ name: copy.orderTotal, data: orderTrend.map((item) => item["Total Pesanan"]) }]} />
                             ) : !loading && <EmptyChart>{copy.emptyOrders}</EmptyChart>}

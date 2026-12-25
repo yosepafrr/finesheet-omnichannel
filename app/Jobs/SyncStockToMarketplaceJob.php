@@ -79,6 +79,13 @@ class SyncStockToMarketplaceJob implements ShouldQueue
         }
 
         $store = $member->store;
+        $plans = app(\App\Services\PlanAccess::class);
+        if (! $plans->storeAllowed($store) || ! $plans->allows($store->user, 'stock_sync')
+            || ($variant?->is_bundle && ! $plans->allows($store->user, 'bundles'))) {
+            $member->update(['sync_status' => 'idle', 'last_sync_error' => null]);
+
+            return;
+        }
         $targetStock = (int) ($member->group?->master_stock ?? $this->stock);
 
         if ($targetStock !== $this->stock) {

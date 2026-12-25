@@ -1,10 +1,13 @@
+import { useAccess } from "../contexts/AccessContext";
 import { ImageIcon } from "lucide-react";
 import HppEditor from "./HppEditor";
 
-const columns = "md:grid-cols-[minmax(13rem,1fr)_5rem_minmax(6.5rem,0.45fr)_minmax(11.5rem,0.65fr)]";
+const columnsWithHpp = "md:grid-cols-[minmax(13rem,1fr)_5rem_minmax(6.5rem,0.45fr)_minmax(11.5rem,0.65fr)]";
 const fieldLabel = "text-[11px] font-medium text-slate-500 md:sr-only dark:text-slate-400";
 
 export default function MarketplaceVariantDetails({ product, onSave }) {
+    const canViewHpp = useAccess().can("products.hpp.view");
+    const columns = canViewHpp ? columnsWithHpp : "md:grid-cols-[minmax(13rem,1fr)_5rem_minmax(6.5rem,0.45fr)]";
     return (
         <section aria-label="Detail varian" className="rounded-xl border border-[#dce0e9] bg-white dark:border-[#434b5f] dark:bg-slate-800">
             <header className="flex items-center justify-between gap-3 px-3.5 py-3 sm:px-4">
@@ -15,7 +18,7 @@ export default function MarketplaceVariantDetails({ product, onSave }) {
                 <span>Varian / SKU</span>
                 <span className="text-right">Stok</span>
                 <span className="text-right">Harga</span>
-                <span className="text-right">HPP (Modal)</span>
+                {canViewHpp && <span className="text-right">HPP (Modal)</span>}
             </div>
             <ul className="divide-y divide-[#dce0e9] border-t border-[#dce0e9] md:border-t-0 dark:divide-[#434b5f] dark:border-[#434b5f]">
                 {product.variants.map((variant) => {
@@ -49,12 +52,12 @@ export default function MarketplaceVariantDetails({ product, onSave }) {
                                     <dt className={fieldLabel}>Harga</dt>
                                     <dd className="break-words text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">Rp {Number(variant.price ?? 0).toLocaleString("id-ID")}</dd>
                                 </div>
-                                <div className="col-span-2 min-w-0 md:col-span-1">
+                                {canViewHpp && <div className="col-span-2 min-w-0 md:col-span-1">
                                     <dt className={fieldLabel}>HPP (Modal)</dt>
                                     <dd className="mt-0.5 md:mt-0">
                                         <HppEditor type="variant" id={variant.id} hpp={variant.hpp} hppSource={variant.hpp_source} onSave={onSave} align="responsive" />
                                     </dd>
-                                </div>
+                                </div>}
                             </dl>
                         </li>
                     );

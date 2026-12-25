@@ -39,6 +39,9 @@ class SyncShopeeProductJob implements ShouldBeUnique, ShouldQueue
             ->get();
 
         foreach ($stores as $store) {
+            if (! $store->isWithinPlan()) {
+                continue;
+            }
             try {
                 $startedAt = now();
                 $items = $shopee->getItemList($store);

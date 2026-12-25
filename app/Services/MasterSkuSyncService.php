@@ -14,6 +14,11 @@ class MasterSkuSyncService
 {
     public function syncVariant(MasterProductVariant $variant): ?SkuSyncGroup
     {
+        $owner = \App\Models\User::find($variant->user_id);
+        $plans = app(PlanAccess::class);
+        if (! $owner || ! $plans->allows($owner, 'stock_sync') || ($variant->is_bundle && ! $plans->allows($owner, 'bundles'))) {
+            return null;
+        }
         $variant->loadMissing('masterProduct');
         $sku = $this->normalizeSku($variant->sku);
 
@@ -163,7 +168,7 @@ class MasterSkuSyncService
                 'stock' => (int) $product->stock,
             ]);
 
-        return $variants->concat($products)->values();
+        return $this->activeListings($userId, $variants->concat($products));
     }
 
     private function allMarketplaceListings(int $userId): Collection
@@ -226,7 +231,14 @@ class MasterSkuSyncService
             })
             ->filter();
 
-        return $variants->concat($products)->values();
+        return $this->activeListings($userId, $variants->concat($products));
+    }
+
+    private function activeListings(int $userId, Collection $listings): Collection
+    {
+        $ids = app(PlanAccess::class)->activeStoreIds(\App\Models\User::findOrFail($userId));
+
+        return $listings->whereIn('store_id', $ids)->values();
     }
 
     private function syncMembers(SkuSyncGroup $group, Collection $listings): void

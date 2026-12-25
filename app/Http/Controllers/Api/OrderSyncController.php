@@ -15,7 +15,8 @@ class OrderSyncController extends Controller
 {
     public function status(Request $request, OrderSyncStatusService $statusService): JsonResponse
     {
-        $stores = $request->user()->stores()->get(['id', 'store_name', 'platform']);
+        $stores = $request->user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))
+            ->get(['id', 'store_name', 'platform']);
         $syncs = $statusService->forStores($stores);
 
         return response()->json([
@@ -31,6 +32,7 @@ class OrderSyncController extends Controller
         ]);
 
         $stores = $request->user()->stores()
+            ->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))
             ->when(
                 $validated['store_id'] ?? null,
                 fn ($query, $storeId) => $query->whereKey($storeId)

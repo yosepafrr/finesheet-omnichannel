@@ -1,3 +1,4 @@
+import { useAccess } from "../contexts/AccessContext";
 import axios from "axios";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Boxes, Package, RefreshCw } from "lucide-react";
@@ -109,6 +110,7 @@ function ClusterLabels({ variant }) {
 }
 
 export default function MasterProductDetail({ routeParams }) {
+    const canViewHpp = useAccess().can("products.hpp.view");
     const { id } = routeParams;
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -200,7 +202,7 @@ export default function MasterProductDetail({ routeParams }) {
                                         <table className="w-full min-w-[960px] text-left text-sm">
                                             <thead className="border-y border-[#dce0e9] bg-[#eff4f8] text-xs text-[#38465f] dark:border-[#434b5f] dark:bg-[#263649] dark:text-[#dbeaf8]">
                                                 <tr>
-                                                    {["SKU", "Cluster", "Supplier", "Stok", "HPP", "Barcode", "Toko terhubung"].map((heading) => (
+                                                    {["SKU", "Cluster", "Supplier", "Stok", ...(canViewHpp ? ["HPP"] : []), "Barcode", "Toko terhubung"].map((heading) => (
                                                         <th key={heading} scope="col" className={`px-4 py-2.5 font-semibold ${heading === "HPP" ? "text-right" : ""}`}>{heading}</th>
                                                     ))}
                                                     <th scope="col" className="px-4 py-2.5"><span className="sr-only">Aksi</span></th>
@@ -213,7 +215,7 @@ export default function MasterProductDetail({ routeParams }) {
                                                         <td className="px-4 py-3 align-top"><ClusterLabels variant={variant} /></td>
                                                         <td className="px-4 py-3 align-top text-xs text-slate-700 dark:text-slate-200">{variant.supplier_name || "Belum ditentukan"}</td>
                                                         <td className="min-w-36 px-4 py-3 align-top"><InventoryPosition variant={variant} /></td>
-                                                        <td className="px-4 py-3 text-right align-top text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatRp(variant.hpp)}</td>
+                                                        {canViewHpp && <td className="px-4 py-3 text-right align-top text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatRp(variant.hpp)}</td>}
                                                         <td className="break-all px-4 py-3 align-top font-mono text-xs text-slate-600 dark:text-slate-300">{variant.barcode || "—"}</td>
                                                         <td className="min-w-40 px-4 py-3 align-top"><LinkedStores stores={variant.stores} /></td>
                                                         <td className="px-4 py-3 align-top"><SyncButton variant={variant} syncingId={syncingId} onSync={syncStock} /></td>

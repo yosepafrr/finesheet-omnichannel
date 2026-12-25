@@ -29,7 +29,7 @@ class FulfillmentSettingController extends Controller
         abort_unless($access->allows($request, 'fulfillment.settings.manage'), 403);
 
         return response()->json([
-            'stores' => $request->user()->stores()
+            'stores' => $request->user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))
                 ->select([
                     'id',
                     'platform',
@@ -57,6 +57,7 @@ class FulfillmentSettingController extends Controller
 
         /** @var Store $store */
         $store = $request->user()->stores()->findOrFail($storeId);
+        abort_unless($store->isWithinPlan(), 403);
         $store->update($validated);
 
         return response()->json([
@@ -75,7 +76,8 @@ class FulfillmentSettingController extends Controller
         ]);
         $validated = $this->validatedSettings($request);
         $storeIds = collect($request->input('store_ids'))->map(fn ($id) => (int) $id)->unique()->values();
-        $stores = $request->user()->stores()->whereIn('id', $storeIds)->get();
+        $stores = $request->user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))
+            ->whereIn('id', $storeIds)->get();
         abort_unless($stores->count() === $storeIds->count(), 404);
 
         DB::transaction(function () use ($stores, $validated) {

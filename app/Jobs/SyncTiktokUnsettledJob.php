@@ -50,7 +50,7 @@ class SyncTiktokUnsettledJob implements ShouldBeUnique, ShouldQueue
             ->where('platform', 'Tiktokshop')
             ->first();
 
-        if (! $store) {
+        if (! $store || ! $store->isWithinPlan()) {
             Log::warning('TikTok unsettled sync skipped: store not found', [
                 'store_id' => $this->storeId,
             ]);

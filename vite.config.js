@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
         plugins: [
             react(),
             laravel({
-                input: ["resources/css/app.css", "resources/js/app.jsx"],
+                input: ["resources/css/app.css", "resources/js/app.jsx", "resources/js/internal.jsx"],
                 refresh: true,
             }),
         ],

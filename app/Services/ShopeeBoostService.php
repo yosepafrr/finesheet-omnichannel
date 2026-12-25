@@ -26,9 +26,10 @@ class ShopeeBoostService
         try {
             $store = Store::where('platform', 'Shopee')->find($storeId);
             $setting = ShopeeBoostSetting::where('store_id', $storeId)->first();
-            if (! $store || ! $setting) {
+            if (! $store || ! $setting || ! $store->isWithinPlan()) {
                 return;
             }
+            $plan = app(PlanAccess::class)->account($store->user);
 
             try {
                 $this->reconcile($storeId, $api->getBoostedList($store));
@@ -39,6 +40,10 @@ class ShopeeBoostService
                         ->orderBy('id')->get();
                     $eligible = [];
                     foreach ($candidates as $candidate) {
+                        if (! $plan['simulation'] && ! $this->withinBoostLimit($candidate, $plan)) {
+                            $candidate->update(['error' => 'Batas Naikkan Produk untuk paket '.$plan['name'].' sudah tercapai.']);
+                            continue;
+                        }
                         $product = Product::where('store_id', $storeId)->where('product_id', $candidate->item_id)->first();
                         if (! $product || $product->product_status !== 'NORMAL') {
                             $candidate->update(['error' => 'Produk tidak tersedia atau tidak aktif di katalog marketplace.']);
@@ -78,6 +83,14 @@ class ShopeeBoostService
         } finally {
             $lock->release();
         }
+    }
+
+    public function withinBoostLimit(ShopeeProductBoost $product, array $plan): bool
+    {
+        $start = $product->boost_started_at ?? $product->created_at;
+
+        return (! $plan['boost_days'] || $start->copy()->addDays($plan['boost_days'])->gt(now()))
+            && (! $plan['boost_count'] || $product->boost_count < $plan['boost_count']);
     }
 
     private function reconcile(int $storeId, array $data): void

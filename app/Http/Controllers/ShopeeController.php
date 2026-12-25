@@ -107,7 +107,7 @@ class ShopeeController extends Controller
                 );
             }
 
-            $existingStore = Store::query()
+            $existingStore = Store::withoutGlobalScope('linked')
                 ->where('platform', 'Shopee')
                 ->where('shopee_shop_id', (string) $shopId)
                 ->first();
@@ -170,14 +170,9 @@ class ShopeeController extends Controller
                 'token_expired_at' => $tokenExpiredAt,
             ];
 
-            if ($existingStore) {
-                $existingStore->update($storeData);
-                $store = $existingStore->fresh();
-            } else {
-                $store = Auth::user()->stores()->create([
-                    'shopee_shop_id' => (string) $shopId,
-                    ...$storeData,
-                ]);
+            $store = app(\App\Services\StorePlanSelection::class)->connect(Auth::user(), (string) $shopId, $storeData);
+            if (! $store) {
+                return redirect('/stores')->with('error', 'Batas toko paket Anda sudah tercapai.');
             }
 
             Log::info('Shopee store authorization saved', [
@@ -210,8 +205,8 @@ class ShopeeController extends Controller
 
     public function updateProducts(Request $request, ShopeeService $shopee)
     {
-        $store = Auth::user()->stores()->where('platform', 'Shopee')->first();
-        $accessToken = $shopee->ensureValidToken($store);
+        $store = Auth::user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds(Auth::user()))
+            ->where('platform', 'Shopee')->first();
 
         if (! $store) {
             Log::warning('Tidak ada toko Shopee yang terhubung.');
@@ -219,6 +214,7 @@ class ShopeeController extends Controller
             return response()->json(['error' => 'No Shopee store linked'], 404);
         }
 
+        $accessToken = $shopee->ensureValidToken($store);
         $itemList = $shopee->getItemList($store);
         $itemIds = collect($itemList['items'] ?? $itemList)->pluck('item_id')->take(20)->toArray();
 
@@ -322,6 +318,7 @@ class ShopeeController extends Controller
         ShopeeEscrowReturnService $returnService,
     ) {
         $store = Auth::user()->stores()
+            ->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds(Auth::user()))
             ->where('platform', 'Shopee')
             ->where('id', $request->store_id)
             ->first();

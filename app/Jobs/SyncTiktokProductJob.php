@@ -37,6 +37,9 @@ class SyncTiktokProductJob implements ShouldBeUnique, ShouldQueue
             ->get();
 
         foreach ($stores as $store) {
+            if (! $store->isWithinPlan()) {
+                continue;
+            }
             try {
                 $startedAt = now();
                 $pageToken = '';

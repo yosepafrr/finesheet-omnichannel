@@ -95,6 +95,9 @@ function StockScopeFields({ profiles, selectedIds, onChange }) {
 export default function TeamAccess() {
     const access = useAccess();
     const [data, setData] = useState({ profiles: [], permissions: {}, presets: {}, activity: [], stock_profiles: [] });
+    const activeCount = data.profiles.filter(profile => profile.is_active).length;
+    const limit = access.plan_access?.operator_limit;
+    const atLimit = limit != null && !access.plan_access.simulation && activeCount >= limit;
     const [loading, setLoading] = useState(true);
     const [deletion, setDeletion] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
@@ -208,7 +211,7 @@ export default function TeamAccess() {
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tim & Hak Akses</h1>
-                        <p className="mt-1 text-sm text-slate-500">Atur mode operator yang dapat dipakai pada setiap perangkat.</p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{activeCount} / {limit ?? "—"} profil operator aktif{atLimit && " · Nonaktifkan profil untuk mengaktifkan operator baru."}</p>
                     </div>
                     <button type="button" onClick={openCreate} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white shadow-sm disabled:cursor-wait disabled:opacity-55">
                         <Plus className="h-4 w-4" /> {loading ? "Memuat akses..." : "Tambah operator"}
@@ -229,6 +232,7 @@ export default function TeamAccess() {
                                 <div key={profile.id} className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2"><p className="font-bold text-slate-900 dark:text-white">{profile.name}</p><span className={`rounded px-2 py-0.5 text-[10px] font-bold ${profile.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{profile.is_active ? "Aktif" : "Nonaktif"}</span></div>
+                                        {profile.is_active && profile.plan_active === false && <p className="mt-1 text-xs font-semibold text-[#604d37] dark:text-[#f2e6d3]">Di luar batas paket</p>}
                                         <p className="mt-1 text-xs text-slate-500">{profile.permissions.length} izin | Layout {getLayoutMeta(profile.layout).label}</p>
                                     </div>
                                     <div className="flex gap-2">

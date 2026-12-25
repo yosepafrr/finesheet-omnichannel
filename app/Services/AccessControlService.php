@@ -73,6 +73,9 @@ class AccessControlService
 
     public function allows(Request $request, string $permission): bool
     {
+        if ($request->user() && ! app(PlanAccess::class)->allowsPermission($request->user(), $permission)) {
+            return false;
+        }
         $profile = $this->profile($request);
 
         if ($this->isRevoked($request)) {

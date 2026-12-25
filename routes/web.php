@@ -33,15 +33,52 @@ use Illuminate\Support\Facades\Route;
 // Auth Routes (Login, Register, Logout)
 require __DIR__.'/auth.php';
 
+Route::prefix('admin')->controller(\App\Http\Controllers\InternalStaffController::class)->group(function () {
+    Route::get('/', 'dashboard');
+    Route::get('/login', 'loginPage');
+    Route::post('/login', 'login')->middleware('throttle:5,1');
+    Route::post('/logout', 'logout');
+    Route::post('/password', 'changePassword')->middleware('throttle:5,1');
+    Route::get('/finance', 'dashboard');
+    Route::get('/finance/customers', 'customers');
+    Route::get('/finance/customers/{ownerId}/payments', 'paymentHistory')->whereNumber('ownerId');
+    Route::post('/finance/customers/{ownerId}/payments', 'settlePayment')->whereNumber('ownerId');
+    Route::post('/finance/customers/{ownerId}/payments/revoke-initial', 'revokeInitialPayment')->whereNumber('ownerId');
+    Route::delete('/finance/customers/{ownerId}/payments/{id}', 'revokePayment')->whereNumber(['ownerId', 'id']);
+    Route::get('/finance/customers/{ownerId}/rules', 'subscriptionRules')->whereNumber('ownerId');
+    Route::post('/finance/customers/{ownerId}/rules', 'storeOverride')->whereNumber('ownerId');
+    Route::delete('/finance/customers/{ownerId}/rules/{id}', 'revokeOverride')->whereNumber(['ownerId', 'id']);
+    Route::post('/finance/vouchers', 'storeVoucher');
+    Route::delete('/finance/vouchers/{id}', 'revokeVoucher')->whereNumber('id');
+    Route::post('/finance/bills', 'storeBill');
+    Route::put('/finance/bills/{id}/paid', 'markBillPaid')->whereNumber('id');
+    Route::get('/staff', 'dashboard');
+    Route::post('/staff', 'store');
+    Route::put('/staff/{id}', 'update')->whereNumber('id');
+    Route::delete('/staff/{id}', 'destroy')->whereNumber('id');
+});
+
 // Auth-protected React SPA API Endpoints
 Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
     Route::get('/dashboard/stats', [DashboardController::class, 'stats'])->name('dashboard.stats');
 
     Route::prefix('api')->group(function () {
+        Route::prefix('subscription')->controller(\App\Http\Controllers\Api\SubscriptionController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/quote', 'quote')->middleware('throttle:30,1');
+            Route::post('/checkout', 'checkout')->middleware('throttle:10,1');
+            Route::post('/payment-status', 'paymentStatus')->middleware('throttle:30,1');
+            Route::post('/cancel-payment', 'cancelPayment')->middleware('throttle:10,1');
+            Route::post('/activate', 'activate')->middleware('throttle:10,1');
+            Route::get('/receipts/{id}', 'receipt')->whereNumber('id');
+        });
         Route::get('/user', function (Request $request) {
             return response()->json(['id' => $request->user()->id]);
         });
         Route::get('/access/context', [AccessSessionController::class, 'context']);
+        Route::get('/account-notifications', [\App\Http\Controllers\Api\AccountNotificationController::class, 'index']);
+        Route::patch('/account-notifications/read-all', [\App\Http\Controllers\Api\AccountNotificationController::class, 'readAll']);
+        Route::patch('/account-notifications/{id}', [\App\Http\Controllers\Api\AccountNotificationController::class, 'update'])->whereNumber('id');
         Route::post('/access/switch-profile', [AccessSessionController::class, 'switchProfile']);
         Route::post('/access/switch-owner', [AccessSessionController::class, 'switchOwner']);
         Route::get('/access-profiles', [AccessProfileController::class, 'index']);
@@ -57,6 +94,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
         Route::delete('/profile/google', [GoogleAuthController::class, 'disconnect'])->middleware('throttle:10,1');
         Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
         Route::get('/stores', [StoreController::class, 'index']);
+        Route::put('/stores/plan-selection', [StoreController::class, 'selectForPlan']);
         Route::delete('/stores/{id}', [StoreController::class, 'destroy']);
         Route::get('/products', [ProductController::class, 'index']);
         Route::get('/shopee-boost', [ShopeeBoostController::class, 'index']);
@@ -105,6 +143,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
             if ($storeId) {
                 $store = $request->user()->stores()->find($storeId);
                 if ($store) {
+                    abort_unless($store->isWithinPlan(), 403, 'Toko ini berada di luar batas paket.');
                     if ($store->platform === 'Shopee') {
                         dispatch(new SyncShopeeProductJob($storeId))->onQueue('products');
                     } elseif ($store->platform === 'Tiktokshop') {
@@ -117,7 +156,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
                 return response()->json(['message' => 'Store not found'], 404);
             }
 
-            $request->user()->stores()->get()->each(function ($store) {
+            $request->user()->stores()->whereIn('id', app(\App\Services\PlanAccess::class)->activeStoreIds($request->user()))->get()->each(function ($store) {
                 if ($store->platform === 'Shopee') {
                     dispatch(new SyncShopeeProductJob($store->id))->onQueue('products');
                 } elseif ($store->platform === 'Tiktokshop') {
@@ -227,6 +266,7 @@ Route::middleware(['auth', 'verified', 'access.profile'])->group(function () {
 
 // WEBHOOK ROUTE
 Route::post('/webhook/shopee', [ShopeeWebhookController::class, 'handleWebhook']);
+Route::post('/webhook/midtrans', [\App\Http\Controllers\Api\SubscriptionController::class, 'midtransWebhook']);
 Route::post('/webhook/tiktok', [TiktokWebhookController::class, 'handleWebhook']);
 
 // Hide the retired public profile and portrait before the SPA catch-all.

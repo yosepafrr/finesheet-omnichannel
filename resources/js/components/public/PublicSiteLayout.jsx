@@ -44,6 +44,31 @@ export function usePublicPageMetadata({ title, description, path }) {
     }, [description, path, title]);
 }
 
+export function usePublicSiteTheme() {
+    useEffect(() => {
+        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+        const applyTheme = () => {
+            let preference;
+            try {
+                preference = window.localStorage.getItem("theme");
+            } catch {
+                preference = null;
+            }
+            document.documentElement.classList.toggle(
+                "dark",
+                preference ? preference === "dark" : systemTheme.matches,
+            );
+        };
+        applyTheme();
+        systemTheme.addEventListener("change", applyTheme);
+        window.addEventListener("storage", applyTheme);
+        return () => {
+            systemTheme.removeEventListener("change", applyTheme);
+            window.removeEventListener("storage", applyTheme);
+        };
+    }, []);
+}
+
 function Brand() {
     return (
         <a

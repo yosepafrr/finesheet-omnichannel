@@ -332,7 +332,7 @@ class TiktokAdsController extends Controller
                 ->whereRaw('LOWER(platform) = ?', ['tiktokshop'])
                 ->first();
 
-            if (! $store) {
+            if (! $store || ! $store->isWithinPlan()) {
                 throw ValidationException::withMessages([
                     'store_id' => 'Pilih toko TikTok Shop milik akun ini.',
                 ]);

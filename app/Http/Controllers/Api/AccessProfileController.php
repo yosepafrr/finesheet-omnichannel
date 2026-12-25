@@ -7,6 +7,8 @@ use App\Models\AccessActivityLog;
 use App\Models\AccessProfile;
 use App\Models\StockProfile;
 use App\Services\AccessControlService;
+use App\Services\PlanAccess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,14 +18,23 @@ class AccessProfileController extends Controller
 {
     public function index(Request $request, AccessControlService $access): JsonResponse
     {
+        $plans = app(PlanAccess::class);
+        $activeIds = $plans->activeOperatorIds($request->user());
+        $allowed = array_filter(config('access.permissions'), fn ($key) => $plans->allowsPermission($request->user(), $key), ARRAY_FILTER_USE_KEY);
+
         return response()->json([
             'profiles' => $request->user()->accessProfiles()->latest()->get()->map(fn (AccessProfile $profile) => [
                 ...$profile->toArray(),
-                'permissions' => $access->effectivePermissions($profile),
+                'plan_active' => in_array($profile->id, $activeIds, true),
+                'permissions' => array_values(array_intersect($access->effectivePermissions($profile), array_keys($allowed))),
             ]),
-            'stock_profiles' => StockProfile::where('user_id', $request->user()->id)->orderBy('name')->get(['id', 'name']),
-            'permissions' => config('access.permissions'),
-            'presets' => config('access.presets'),
+            'stock_profiles' => app(PlanAccess::class)->allows($request->user(), 'stock_profiles')
+                ? StockProfile::where('user_id', $request->user()->id)->orderBy('name')->get(['id', 'name']) : [],
+            'permissions' => $allowed,
+            'presets' => collect(config('access.presets'))->map(fn ($preset) => [
+                ...$preset,
+                'permissions' => array_values(array_intersect($preset['permissions'], array_keys($allowed))),
+            ]),
             'activity' => AccessActivityLog::query()
                 ->where('user_id', $request->user()->id)
                 ->with('profile:id,name')
@@ -36,11 +47,18 @@ class AccessProfileController extends Controller
     public function store(Request $request, AccessControlService $access): JsonResponse
     {
         $validated = $this->validateProfile($request);
-        $profile = $request->user()->accessProfiles()->create([
-            ...$validated,
-            'permissions' => $access->sanitizePermissions($validated['permissions']),
-            'stock_scope' => $validated['stock_scope'] ?? ['profile_ids' => null],
-        ]);
+        $profile = DB::transaction(function () use ($request, $validated, $access) {
+            $owner = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->id);
+            if ($validated['is_active']) {
+                app(PlanAccess::class)->assertOperatorSlot($owner);
+            }
+
+            return $owner->accessProfiles()->create([
+                ...$validated,
+                'permissions' => $access->sanitizePermissions($validated['permissions']),
+                'stock_scope' => $validated['stock_scope'] ?? ['profile_ids' => null],
+            ]);
+        });
 
         $this->log($request, 'profile_created', $profile, ['name' => $profile->name]);
 
@@ -51,10 +69,17 @@ class AccessProfileController extends Controller
     {
         $this->ensureOwned($request, $profile);
         $validated = $this->validateProfile($request, $profile);
-        $profile->update([
-            ...$validated,
-            'permissions' => $access->sanitizePermissions($validated['permissions']),
-        ]);
+        DB::transaction(function () use ($request, $profile, $validated, $access) {
+            $owner = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->id);
+            $profile->refresh();
+            if ($validated['is_active'] && ! $profile->is_active) {
+                app(PlanAccess::class)->assertOperatorSlot($owner);
+            }
+            $profile->update([
+                ...$validated,
+                'permissions' => $access->sanitizePermissions($validated['permissions']),
+            ]);
+        });
 
         $this->log($request, 'profile_updated', $profile, ['name' => $profile->name]);
 

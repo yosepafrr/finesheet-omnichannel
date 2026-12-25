@@ -63,6 +63,9 @@ class SyncShopeeReturnJob implements ShouldQueue
                 return;
             }
 
+            if (! $store->isWithinPlan()) {
+                return;
+            }
             Log::info("Starting SyncShopeeReturnJob for Store ID: {$store->id}");
             $accessToken = $shopeeService->ensureValidToken($store);
             $shopId = $store->shopee_shop_id;

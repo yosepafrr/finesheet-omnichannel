@@ -1,0 +1,203 @@
+.staff-list {
+    --row-alt: #f3f6fa;
+    --row-border: #dce4ee;
+    --row-hover: #eaf0f7;
+    --name: #304674;
+    --email: #52637c;
+    --action-bg: #fff;
+    --delete: #b42332;
+    color: #38465f;
+    border-color: var(--row-border);
+}
+
+.dark .staff-list {
+    --row-alt: #202e41;
+    --row-border: #36475f;
+    --row-hover: #293b52;
+    --name: #dbeaf8;
+    --email: #b3c3d9;
+    --action-bg: #263649;
+    --delete: #ffabb2;
+    color: #e0e5f0;
+}
+
+.staff-header {
+    background: #304674;
+    color: #f5f7fc;
+}
+
+.customer-scroll {
+    container-type: inline-size;
+    max-height: min(36rem, 65vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.customer-scroll > table > thead th {
+    position: sticky;
+    top: 0;
+    background: #304674;
+}
+
+.customer-scroll:focus-visible {
+    outline: 2px solid #6b92b2;
+    outline-offset: -2px;
+}
+
+.customer-footer {
+    border-top: 1px solid var(--row-border);
+    color: var(--email);
+}
+
+.customer-footer nav {
+    color: var(--name);
+}
+
+.quota-warning {
+    color: var(--delete);
+    font-weight: 700;
+}
+
+.unpaid-label {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #fce8e9;
+    color: #a21e2d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dark .unpaid-label {
+    background: #462c36;
+    color: #ffb8bf;
+}
+
+.staff-row + .staff-row {
+    border-top: 1px solid var(--row-border);
+}
+
+.staff-row:nth-child(odd) {
+    background: var(--row-alt);
+}
+
+.staff-row:hover,
+.staff-row:focus-within {
+    background: var(--row-hover);
+}
+
+.staff-name {
+    color: var(--name);
+}
+
+.staff-email {
+    color: var(--email);
+}
+
+.staff-row button {
+    color: var(--name);
+    background: var(--action-bg);
+    border: 1px solid var(--row-border);
+}
+
+.staff-row button[aria-label^="Hapus "] {
+    color: var(--delete);
+}
+
+.staff-row button:hover {
+    border-color: currentColor;
+}
+
+.staff-row button.customer-toggle {
+    background: transparent;
+    border: 0;
+    color: var(--name);
+    padding: 0;
+}
+
+.customer-toggle:focus-visible {
+    outline: 2px solid #6b92b2;
+    outline-offset: 3px;
+}
+
+.customer-payments {
+    background: var(--row-hover);
+    border-top: 1px solid var(--row-border);
+}
+
+.customer-payments td[colspan] > div {
+    position: sticky;
+    left: 1.25rem;
+    width: calc(100cqw - 2.5rem);
+}
+
+.payment-action {
+    background: #304674;
+    color: white;
+}
+
+.payment-action:hover {
+    background: #25395f;
+}
+
+.payment-action:focus-visible {
+    outline: 2px solid #6b92b2;
+    outline-offset: 2px;
+}
+
+.finance-metrics > div {
+    background: linear-gradient(135deg, #eff4f8, #e1eaf3);
+    color: #304674;
+}
+
+.finance-metrics > div:nth-child(2),
+.finance-metrics > div:nth-child(3) {
+    background: linear-gradient(135deg, #f3f4f8, #e7eaf1);
+    color: #38465f;
+}
+
+.finance-metrics > div:last-child {
+    background: linear-gradient(135deg, #304674, #25395f);
+    color: #f5f7fc;
+}
+
+.dark .finance-metrics > div {
+    background: linear-gradient(135deg, #263649, #2c3f54);
+    color: #dbeaf8;
+}
+
+.dark .finance-metrics > div:nth-child(2),
+.dark .finance-metrics > div:nth-child(3) {
+    background: linear-gradient(135deg, #2b3243, #343d50);
+    color: #e0e5f0;
+}
+
+.dark .finance-metrics > div:last-child {
+    background: linear-gradient(135deg, #334b79, #2c3f66);
+    color: #f5f7fc;
+}
+
+.finance-paid {
+    color: #087556;
+}
+
+.dark .finance-paid {
+    color: #79e6be;
+}
+
+.finance-overdue {
+    color: var(--delete);
+}
+
+.finesheet-modal button.staff-delete-button {
+    background-color: #b42332;
+    color: #fff;
+}
+
+.finesheet-modal button.staff-delete-button:hover:not(:disabled) {
+    background-color: #91232e;
+}
+
+.finesheet-modal button.staff-delete-button:focus-visible {
+    outline: 2px solid #b42332;
+    outline-offset: 3px;
+}

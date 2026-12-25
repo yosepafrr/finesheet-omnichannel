@@ -8,5 +8,5 @@ class ShopeeProductBoost extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['selected' => 'boolean', 'last_boosted_at' => 'datetime', 'active_until' => 'datetime', 'observed_at' => 'datetime'];
+    protected $casts = ['selected' => 'boolean', 'boost_started_at' => 'datetime', 'last_boosted_at' => 'datetime', 'active_until' => 'datetime', 'observed_at' => 'datetime'];
 }

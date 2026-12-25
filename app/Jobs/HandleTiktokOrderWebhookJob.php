@@ -54,6 +54,12 @@ class HandleTiktokOrderWebhookJob implements ShouldBeUnique, ShouldQueue
 
         $store = $storeResolver->resolve($this->shopId, $this->orderId);
 
+        if ($store && ! $store->isWithinPlan()) {
+            if ($store->plan_sync_from === null || $store->plan_sync_until !== null) {
+                app(\App\Services\StorePlanSelection::class)->reconcile($store->user_id);
+            }
+            return;
+        }
         if (! $store) {
             Log::warning("TikTok Store not found for shop_id: {$this->shopId}");
 

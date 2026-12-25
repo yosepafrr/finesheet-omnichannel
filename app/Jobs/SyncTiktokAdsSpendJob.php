@@ -57,6 +57,9 @@ class SyncTiktokAdsSpendJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        if (! $account->store?->isWithinPlan() || ! app(\App\Services\PlanAccess::class)->allows($account->store->user, 'profit_tracker')) {
+            return;
+        }
         try {
             $summary = $syncService->sync(
                 $account,

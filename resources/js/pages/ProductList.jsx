@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import BulkHppModal from "../components/BulkHppModal";
 import HppEditor from "../components/HppEditor";
 import MarketplaceVariantDetails from "../components/MarketplaceVariantDetails";
-import MasterProductPanel from "../components/MasterProductPanel";
+import MasterProductPanel, { MasterSkuModal } from "../components/MasterProductPanel";
 import SupplierAssignmentModal from "../components/SupplierAssignmentModal";
 import ManageSuppliersModal from "../../views/components/react/ManageSuppliersModal";
 import MarketplaceConversionModal, { marketplaceMasterEntries } from "../components/MarketplaceConversionModal";
@@ -112,6 +112,8 @@ function marketplaceConversionState(product) {
 }
 
 function MarketplaceMasterAction({ product, onConvert, fullWidth = false }) {
+    const access = useAccess();
+    if (!access.canFeature("master_sku") || !access.can("products.edit")) return null;
     const state = marketplaceConversionState(product);
 
     if (state === "converted") {
@@ -175,8 +177,11 @@ export default function ProductList() {
     const access = useAccess();
     const canSyncProducts = access.can("products.sync");
     const canEditHpp = access.can("products.hpp.edit");
+    const canViewHpp = access.can("products.hpp.view");
     const canManageSuppliers = access.can("products.supplier.manage");
-    const canEditProducts = access.can("products.edit");
+    const canMaster = access.canFeature("master_sku");
+    const canEditProducts = access.can("products.edit") && canMaster;
+    const [manualOpen, setManualOpen] = useState(false);
     const tour = useOnboarding("products", PRODUCT_TOUR_STEPS.length);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -192,6 +197,9 @@ export default function ProductList() {
     const [bulkModalProduct, setBulkModalProduct] = useState(null);
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState("master");
+    useEffect(() => {
+        if (!access.loading && !canMaster) setActiveTab("products");
+    }, [access.loading, canMaster]);
     const [supplierModal, setSupplierModal] = useState({ open: false, products: [] });
     const [supplierNotice, setSupplierNotice] = useState("");
     const [supplierManagerOpen, setSupplierManagerOpen] = useState(false);
@@ -344,7 +352,7 @@ export default function ProductList() {
         () => data?.stores || [],
         [data?.stores],
     );
-    const storeOptions = data?.store_options || data?.stores || [];
+    const storeOptions = (data?.store_options || data?.stores || []).filter(store => store.plan_active !== false);
     const selectableMarketplaceProducts = useMemo(
         () =>
             visibleStores
@@ -502,7 +510,9 @@ export default function ProductList() {
                     </div>
 
                     {/* Tabs */}
-                    <div id="product-scroll-top-marker" role="group" aria-label="Bagian produk" className="grid grid-cols-2 gap-1 rounded-xl border border-[#dce0e9] bg-[#f3f4f8] p-1 dark:border-[#434b5f] dark:bg-[#2b3243] sm:w-fit">
+                    {!canMaster && access.can("products.edit") && <button type="button" onClick={() => setManualOpen(true)} className="self-start rounded-lg bg-[#304674] px-4 py-2.5 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-[#6b92b2]">Tambah produk manual</button>}
+                    {manualOpen && <MasterSkuModal suppliers={[]} onClose={() => setManualOpen(false)} onSaved={() => { setManualOpen(false); fetchData(); }} />}
+                    {canMaster && <div id="product-scroll-top-marker" role="group" aria-label="Bagian produk" className="grid grid-cols-2 gap-1 rounded-xl border border-[#dce0e9] bg-[#f3f4f8] p-1 dark:border-[#434b5f] dark:bg-[#2b3243] sm:w-fit">
                         <button
                             type="button"
                             aria-pressed={activeTab === "master"}
@@ -520,10 +530,10 @@ export default function ProductList() {
                         >
                             Daftar Produk Marketplace
                         </button>
-                    </div>
+                    </div>}
 
                     {/* Main Content Area */}
-                    {activeTab === "master" ? (
+                    {activeTab === "master" && canMaster ? (
                         <MasterProductPanel
                             search={debouncedSearch}
                             onManageSuppliers={openSupplierManager}
@@ -755,9 +765,9 @@ export default function ProductList() {
                                                                             <th scope="col" className="px-6 py-4">
                                                                                 Harga
                                                                             </th>
-                                                                            <th scope="col" className="px-6 py-4 w-72 text-left">
+                                                                            {canViewHpp && <th scope="col" className="px-6 py-4 w-72 text-left">
                                                                                 HPP (Modal)
-                                                                            </th>
+                                                                            </th>}
                                                                             <th scope="col" className="px-6 py-4 w-52 text-left">
                                                                                 Supplier
                                                                             </th>
@@ -995,7 +1005,7 @@ export default function ProductList() {
                                                                                                             priceDisplay
                                                                                                         }
                                                                                                     </td>
-                                                                                                    <td className="px-6 py-4 font-medium text-gray-700 dark:text-slate-300">
+                                                                                                    {canViewHpp && <td className="px-6 py-4 font-medium text-gray-700 dark:text-slate-300">
                                                                                                         {hppDisplay ===
                                                                                                             "Belum diisi" ? (
                                                                                                             <span className="text-gray-400 dark:text-slate-500 italic text-xs">
@@ -1022,7 +1032,7 @@ export default function ProductList() {
                                                                                                                 Massal
                                                                                                             </button>
                                                                                                         </div>
-                                                                                                    </td>
+                                                                                                    </td>}
                                                                                                 </>
                                                                                             ) : (
                                                                                                 <>
@@ -1038,7 +1048,7 @@ export default function ProductList() {
                                                                                                             product.price,
                                                                                                         )}
                                                                                                     </td>
-                                                                                                    <td className="px-6 py-4">
+                                                                                                    {canViewHpp && <td className="px-6 py-4">
                                                                                                         <HppEditor
                                                                                                             type="item"
                                                                                                             id={
@@ -1053,12 +1063,13 @@ export default function ProductList() {
                                                                                                             }
                                                                                                             align="left"
                                                                                                         />
-                                                                                                    </td>
+                                                                                                    </td>}
                                                                                                 </>
                                                                                             )}
                                                                                             <td className="px-6 py-4 align-top">
                                                                                                 <button
                                                                                                     type="button"
+                                                                                                    hidden={!canManageSuppliers}
                                                                                                     onClick={() => openSupplierModal(product)}
                                                                                                     className={`inline-flex max-w-44 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${product.supplier_name ? "bg-[#eff4f8] text-[#304674] hover:bg-[#e1eaf3] dark:bg-[#263649] dark:text-[#dbeaf8]" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300"}`}
                                                                                                     title={product.supplier_name || "Atur supplier"}
@@ -1077,7 +1088,7 @@ export default function ProductList() {
 
                                                                                         {hasVariants && expandedProducts[product.id] && (
                                                                                             <tr className="bg-[#f3f4f8] dark:bg-[#2b3243]">
-                                                                                                <td colSpan={8} className="p-3 lg:p-4">
+                                                                                                <td colSpan={canViewHpp ? 8 : 7} className="p-3 lg:p-4">
                                                                                                     <MarketplaceVariantDetails product={product} onSave={() => fetchData()} />
                                                                                                 </td>
                                                                                             </tr>
@@ -1260,7 +1271,7 @@ export default function ProductList() {
                                                                                                 "No SKU"}
                                                                                         </p>
 
-                                                                                        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-dashed border-gray-100 dark:border-slate-700 pt-2">
+                                                                                        <div className={`mt-3 grid gap-2 border-t border-dashed border-gray-100 dark:border-slate-700 pt-2 ${canViewHpp ? "grid-cols-3" : "grid-cols-2"}`}>
                                                                                             <div className="min-w-0">
                                                                                                 <p className="text-[10px] text-gray-400 dark:text-slate-500 uppercase tracking-wider truncate">
                                                                                                     Harga
@@ -1272,7 +1283,7 @@ export default function ProductList() {
                                                                                                     }
                                                                                                 </p>
                                                                                             </div>
-                                                                                            {hasVariants ? (
+                                                                                            {canViewHpp && (hasVariants ? (
                                                                                                 <div className="px-1 text-center min-w-0">
                                                                                                     <p className="text-[10px] text-gray-400 dark:text-slate-500 uppercase tracking-wider truncate">
                                                                                                         HPP
@@ -1303,7 +1314,7 @@ export default function ProductList() {
                                                                                                 </div>
                                                                                             ) : (
                                                                                                 <div></div>
-                                                                                            )}
+                                                                                            ))}
                                                                                             <div className="text-right min-w-0">
                                                                                                 <p className="text-[10px] text-gray-400 dark:text-slate-500 uppercase tracking-wider truncate">
                                                                                                     Stok
@@ -1321,6 +1332,7 @@ export default function ProductList() {
 
                                                                                         <button
                                                                                             type="button"
+                                                                                            hidden={!canManageSuppliers}
                                                                                             onClick={() => openSupplierModal(product)}
                                                                                             className={`mt-3 flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs font-semibold ${product.supplier_name ? "border-[#d5e0eb] bg-[#eff4f8] text-[#304674] dark:border-[#344b63] dark:bg-[#263649] dark:text-[#dbeaf8]" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-700/40 dark:text-slate-300"}`}
                                                                                         >
@@ -1337,7 +1349,7 @@ export default function ProductList() {
                                                                                         </div>
 
                                                                                         {!hasVariants ? (
-                                                                                            <div className="mt-2 flex justify-end">
+                                                                                            canViewHpp && <div className="mt-2 flex justify-end">
                                                                                                 <HppEditor
                                                                                                     type="item"
                                                                                                     id={

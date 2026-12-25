@@ -1,5 +1,5 @@
 import ModalOverlay from "@/components/ui/ModalOverlay";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import {
     Activity,
@@ -18,9 +18,11 @@ import {
     Wallet,
 } from "lucide-react";
 import FinesheetLogo from "../components/FinesheetLogo";
-import { usePublicPageMetadata } from "../components/public/PublicSiteLayout";
+import PricingPlans from "../components/public/PricingPlans";
+import { usePublicPageMetadata, usePublicSiteTheme } from "../components/public/PublicSiteLayout";
 import { useAccess } from "../contexts/AccessContext";
 import { PUBLIC_SITE } from "../publicSite";
+import "../../css/landing-motion.css";
 
 const container = "mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12";
 const sectionSpacing = "scroll-mt-32 py-14 sm:py-20 lg:scroll-mt-20";
@@ -47,6 +49,7 @@ const navigation = [
     { label: "Tentang", href: "#about" },
     { label: "Fitur", href: "#features" },
     { label: "Integrasi", href: "#integrations" },
+    { label: "Harga", href: "#pricing" },
     { label: "Privasi", href: "/privacy-policy" },
 ];
 
@@ -158,33 +161,35 @@ export default function LandingPage() {
         : null;
     const [logoutOpen, setLogoutOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
+    const mainRef = useRef(null);
 
     usePublicPageMetadata({
         description: PUBLIC_SITE.description,
         path: "/",
     });
 
+    usePublicSiteTheme();
+
     useEffect(() => {
-        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
-        const applyTheme = () => {
-            let preference;
-            try {
-                preference = window.localStorage.getItem("theme");
-            } catch {
-                preference = null;
+        const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (!("IntersectionObserver" in window) || preference.matches) return;
+
+        const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.dataset.landingRevealed = "";
+                observer.unobserve(entry.target);
             }
-            document.documentElement.classList.toggle(
-                "dark",
-                preference ? preference === "dark" : systemTheme.matches,
-            );
-        };
-        applyTheme();
-        systemTheme.addEventListener("change", applyTheme);
-        window.addEventListener("storage", applyTheme);
-        return () => {
-            systemTheme.removeEventListener("change", applyTheme);
-            window.removeEventListener("storage", applyTheme);
-        };
+        }, { rootMargin: "0px 0px -40px" });
+
+        mainRef.current?.querySelectorAll(":scope > section:not([data-landing-hero]), [data-landing-feature]")
+            .forEach((element) => {
+                if (element.getBoundingClientRect().top >= window.innerHeight) {
+                    observer.observe(element);
+                }
+            });
+
+        return () => observer.disconnect();
     }, []);
 
     const handleLogout = async () => {
@@ -258,8 +263,9 @@ export default function LandingPage() {
                 />
             </header>
 
-            <main>
+            <main ref={mainRef} className="finesheet-landing-motion">
                 <section
+                    data-landing-hero
                     className={
                         container +
                         " grid items-center gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:py-20"
@@ -285,7 +291,7 @@ export default function LandingPage() {
                                 className={primary}
                             >
                                 {authUser ? "Buka Dashboard" : "Mulai Gratis"}{" "}
-                                <ArrowRight size={16} aria-hidden="true" />
+                                <ArrowRight size={16} aria-hidden="true" className="landing-action-arrow" />
                             </a>
                             <a href="#features" className={secondary}>
                                 Lihat Fitur
@@ -389,6 +395,7 @@ export default function LandingPage() {
                             }) => (
                                 <article
                                     key={title}
+                                    data-landing-feature
                                     className={
                                         "flex flex-col justify-center rounded-xl p-5 sm:p-6 " +
                                         style
@@ -521,8 +528,10 @@ export default function LandingPage() {
                     </ul>
                 </section>
 
+                <PricingPlans signedIn={Boolean(authUser)} />
+
                 {!authUser && (
-                    <section className={container + " pb-14 sm:pb-20"}>
+                    <section className={container + " py-14 sm:py-20"}>
                         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#304674] p-6 text-white sm:p-8">
                             <h2 className="text-2xl font-bold tracking-tight">
                                 Mulai kelola toko Anda
@@ -535,7 +544,7 @@ export default function LandingPage() {
                                 }
                             >
                                 Mulai Gratis{" "}
-                                <ArrowRight size={16} aria-hidden="true" />
+                                <ArrowRight size={16} aria-hidden="true" className="landing-action-arrow" />
                             </a>
                         </div>
                     </section>
@@ -565,6 +574,7 @@ export default function LandingPage() {
                         aria-label="Dokumen publik Finesheet"
                         className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
                     >
+                        <a href="/pricing" className={textLink}>Paket dan harga</a>
                         <a href="/tiktok-ads-integration" className={textLink}>
                             Integrasi TikTok Ads
                         </a>

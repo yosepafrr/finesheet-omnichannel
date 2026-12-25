@@ -639,6 +639,7 @@ export default function OrderList() {
     const canArrangeShipping = access.can("orders.ship");
     const canPrintLabels = access.can("orders.print");
     const canManageFulfillmentSettings = access.can("fulfillment.settings.manage");
+    const canBulk = access.canFeature("bulk_shipping");
     const hasFulfillmentTools = canArrangeShipping || canPrintLabels;
     const savedStateRef = useRef(getSavedOrderListState());
     const initialSaved = savedStateRef.current;
@@ -1921,7 +1922,7 @@ export default function OrderList() {
                                             <thead className="border-b border-[#dce0e9] bg-[#f3f4f8] text-xs font-semibold text-[#38465f] dark:border-[#434b5f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
                                                 <tr>
                                                     <th scope="col" className="w-12 px-3 py-3"><span className="sr-only">{table.select}</span>
-                                                        {hasFulfillmentTools && eligibleOrders.length > 0 && (
+                                                        {canBulk && hasFulfillmentTools && eligibleOrders.length > 0 && (
                                                             <input
                                                                 type="checkbox"
                                                                 checked={allEligibleSelected}
@@ -1962,7 +1963,7 @@ export default function OrderList() {
                                                             className={`group relative cursor-pointer border-t border-[#dce4ee] transition-colors first:border-t-0 dark:border-[#3c4a60] ${selectedOrderIds.includes(order.id) ? "bg-[#eff4f8] dark:bg-[#263649]" : "hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243]"}`}
                                                         >
                                                             <td className="px-4 py-3.5 align-top">
-                                                                {hasFulfillmentTools && (canSelectForFulfillment(order) || canPrintLabels) && (
+                                                                {canBulk && hasFulfillmentTools && (canSelectForFulfillment(order) || canPrintLabels) && (
                                                                     <input
                                                                         type="checkbox"
                                                                         checked={selectedOrderIds.includes(order.id)}
@@ -2122,7 +2123,7 @@ export default function OrderList() {
                                                     className="tour-order-mobile-card relative min-w-0 cursor-pointer rounded-xl border border-[#dce0e9] bg-white p-3.5 dark:border-[#434b5f] dark:bg-slate-800"
                                                 >
                                                     <div className="flex justify-between items-start mb-3 gap-2">
-                                                        {hasFulfillmentTools && canSelectForFulfillment(order) && (
+                                                        {canBulk && hasFulfillmentTools && canSelectForFulfillment(order) && (
                                                             <input
                                                                 type="checkbox"
                                                                 checked={selectedOrderIds.includes(order.id)}
@@ -2361,7 +2362,7 @@ export default function OrderList() {
                     </AnimatePresence>
 
                     <AnimatePresence>
-                        {hasFulfillmentTools && selectedOrderIds.length > 0 && (
+                        {canBulk && hasFulfillmentTools && selectedOrderIds.length > 0 && (
                             <motion.div
                                 initial={{ opacity: 0, y: 28, x: "-50%" }}
                                 animate={{ opacity: 1, y: 0, x: "-50%" }}

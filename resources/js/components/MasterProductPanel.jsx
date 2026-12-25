@@ -303,7 +303,9 @@ function ActionMenu({ row, onEdit, onCopy, onEditStock, onEditHpp, onSupplier, o
     );
 }
 
-function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSuppliers }) {
+export function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSuppliers }) {
+    const access = useAccess();
+    const manualOnly = !access.canFeature("master_sku");
     const [form, setForm] = useState(() => row ? {
         name: row.name || "",
         image: row.image || "",
@@ -442,7 +444,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
 
     return (
         <ModalOverlay onBackdropClick={() => !saving && onClose()}>
-            <motion.form role="dialog" aria-modal="true" aria-label={row ? "Edit SKU Master" : "Tambah SKU Master"}
+            <motion.form role="dialog" aria-modal="true" aria-label={manualOnly ? "Tambah produk manual" : row ? "Edit SKU Master" : "Tambah SKU Master"}
                 initial={{ opacity: 0, y: 14, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 onSubmit={submit}
@@ -451,7 +453,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                 <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
                     <div>
                         <h2 className="finesheet-modal-title text-lg font-bold text-slate-900 dark:text-white">{row ? "Edit SKU Master" : "Tambah SKU Master"}</h2>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">SKU yang sama akan terhubung ke listing marketplace secara otomatis.</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{manualOnly ? "Masukkan nama produk dan SKU untuk pesanan manual." : "SKU yang sama akan terhubung ke listing marketplace secara otomatis."}</p>
                     </div>
                     <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Tutup">
                         <span className="material-symbols-rounded">close</span>
@@ -462,16 +464,16 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                     {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <label className="sm:col-span-2">
-                            <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Nama master produk</span>
+                            <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">{manualOnly ? "Nama produk" : "Nama master produk"}</span>
                             <input required value={form.name} onChange={(event) => update("name", event.target.value)} className="w-full rounded-lg border-slate-300 text-sm focus:border-[#304674] focus:ring-[#304674] dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
                         </label>
-                        <div className="sm:col-span-2">
+                        {access.canFeature("bundles") && <div className="sm:col-span-2">
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Jenis SKU master</span>
                             <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
                                 <button type="button" onClick={() => update("is_bundle", false)} className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${!form.is_bundle ? "bg-white text-[#304674] shadow-sm dark:bg-slate-700 dark:text-blue-300" : "text-slate-500 dark:text-slate-400"}`}>Produk tunggal</button>
                                 <button type="button" onClick={() => update("is_bundle", true)} className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${form.is_bundle ? "bg-white text-amber-700 shadow-sm dark:bg-slate-700 dark:text-amber-300" : "text-slate-500 dark:text-slate-400"}`}><span className="material-symbols-rounded text-lg">package_2</span>Bundle</button>
                             </div>
-                        </div>
+                        </div>}
                         <label>
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">SKU</span>
                             <input required value={form.sku} onChange={(event) => update("sku", event.target.value)} className="w-full rounded-lg border-slate-300 font-mono text-sm uppercase focus:border-[#304674] focus:ring-[#304674] dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
@@ -480,7 +482,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Nama varian</span>
                             <input value={form.variant_name} onChange={(event) => update("variant_name", event.target.value)} placeholder="Opsional" className="w-full rounded-lg border-slate-300 text-sm focus:border-[#304674] focus:ring-[#304674] dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
                         </label>
-                        <div className="sm:col-span-2">
+                        {access.can("products.supplier.manage") && <div className="sm:col-span-2">
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Supplier</span>
                             <SupplierSelect
                                 value={form.supplier_id}
@@ -490,7 +492,7 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                                 buttonClassName="dark:bg-slate-900"
                             />
                             <span className="mt-1 block text-xs text-slate-400">Supplier master menjadi sumber utama untuk perhitungan payable.</span>
-                        </div>
+                        </div>}
                         {form.is_bundle && <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
                             <div className="mb-3 flex items-start justify-between gap-3">
                                 <div><p className="text-sm font-bold text-slate-900 dark:text-white">Komponen bundle</p><p className="text-xs text-slate-500 dark:text-slate-400">Stok dan HPP dihitung otomatis dari SKU komponen.</p></div>
@@ -512,11 +514,11 @@ function MasterSkuModal({ row, preset, suppliers, onClose, onSaved, onManageSupp
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-amber-200 pt-3 dark:border-amber-500/20"><div><p className="text-[10px] font-bold uppercase text-slate-400">Stok bundle</p><p className="text-xl font-extrabold text-[#304674] dark:text-blue-300">{derivedStock.toLocaleString("id-ID")}</p></div><div className="text-right"><p className="text-[10px] font-bold uppercase text-slate-400">HPP komponen</p><p className="text-base font-bold text-slate-900 dark:text-white">{formatRp(derivedHpp)}</p></div></div>
                         </div>}
-                        {!form.is_bundle && <label>
+                        {!form.is_bundle && access.can("products.stock.manage") && <label>
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Stok fisik (On Hand)</span>
                             <input type="number" min="0" required value={form.stock} onChange={(event) => update("stock", event.target.value)} className="w-full rounded-lg border-slate-300 text-sm focus:border-[#304674] focus:ring-[#304674] dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
                         </label>}
-                        {!form.is_bundle && <label>
+                        {!form.is_bundle && access.can("products.hpp.edit") && <label>
                             <span className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">HPP</span>
                             <input type="number" min="0" required value={form.hpp} onChange={(event) => update("hpp", event.target.value)} className="w-full rounded-lg border-slate-300 text-sm focus:border-[#304674] focus:ring-[#304674] dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
                         </label>}
@@ -1013,6 +1015,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
         supplier: access.can("products.supplier.manage"),
     };
     const canViewHpp = access.can("products.hpp.view");
+
     const canUseBulkActions = Object.values(actionPermissions).some(Boolean);
     const [rows, setRows] = useState([]);
     const [expandedBundles, setExpandedBundles] = useState(() => new Set());
@@ -1036,6 +1039,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
     const [valueModal, setValueModal] = useState({ open: false, row: null, field: null });
     const [bulkModalOpen, setBulkModalOpen] = useState(false);
     const [bulkMode, setBulkMode] = useState(false);
+    const columnCount = 6 + Number(bulkMode) + Number(canViewHpp);
     const [bulkValueField, setBulkValueField] = useState(null);
     const [clusterValueAction, setClusterValueAction] = useState(null);
     const [clusterDataAction, setClusterDataAction] = useState(null);
@@ -1534,7 +1538,7 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                         <div className="hidden overflow-x-auto overscroll-x-contain md:block">
                             <table className="w-full min-w-[1080px] table-fixed text-left">
                                 <thead className="border-b border-[#dce0e9] bg-[#f3f4f8] text-xs font-semibold text-[#38465f] dark:border-[#434b5f] dark:bg-[#2b3243] dark:text-[#e0e5f0]">
-                                    <tr>{bulkMode && <th scope="col" className="w-[4%] px-4 py-3"><SelectionCheckbox checked={allRowsSelected} indeterminate={someRowsSelected} onChange={toggleAllRows} label="Pilih semua SKU pada halaman ini" /></th>}<th scope="col" className={`${bulkMode ? "w-[21%]" : "w-[25%]"} px-5 py-3`}>Produk</th><th scope="col" className="w-[15%] px-4 py-3">SKU</th><th scope="col" className="w-[20%] px-4 py-3 text-right">Stok Available</th><th scope="col" className="w-[12%] px-4 py-3 text-right">HPP</th><th scope="col" className="w-[11%] px-4 py-3">Sinkronisasi</th><th scope="col" className="w-[13%] px-4 py-3">Deteksi SKU</th><th scope="col" className="w-[4%] px-3 py-3" /></tr>
+                                    <tr>{bulkMode && <th scope="col" className="w-[4%] px-4 py-3"><SelectionCheckbox checked={allRowsSelected} indeterminate={someRowsSelected} onChange={toggleAllRows} label="Pilih semua SKU pada halaman ini" /></th>}<th scope="col" className={`${canViewHpp ? (bulkMode ? "w-[21%]" : "w-[25%]") : (bulkMode ? "w-[33%]" : "w-[37%]")} px-5 py-3`}>Produk</th><th scope="col" className="w-[15%] px-4 py-3">SKU</th><th scope="col" className="w-[20%] px-4 py-3 text-right">Stok Available</th>{canViewHpp && <th scope="col" className="w-[12%] px-4 py-3 text-right">HPP</th>}<th scope="col" className="w-[11%] px-4 py-3">Sinkronisasi</th><th scope="col" className="w-[13%] px-4 py-3">Deteksi SKU</th><th scope="col" className="w-[4%] px-3 py-3" /></tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#e6ecf3] dark:divide-[#354257]">
                                     {rows.map((row, index) => {
@@ -1542,18 +1546,18 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                         const previousCluster = index > 0 ? (rows[index - 1].product_cluster_key || "tanpa-cluster") : null;
 
                                         return <React.Fragment key={row.id}>
-                                        {clusterKey !== previousCluster && <tr className="border-y border-[#dce0e9] bg-[#eff4f8] dark:border-[#434b5f] dark:bg-[#263649]"><td colSpan={bulkMode ? 8 : 7} className="px-5 py-2"><div className="flex items-center gap-2"><span className="material-symbols-rounded text-base text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span><span className="text-[10px] font-medium text-slate-400">{pageClusterCounts[clusterKey]} SKU</span></div></td></tr>}
+                                        {clusterKey !== previousCluster && <tr className="border-y border-[#dce0e9] bg-[#eff4f8] dark:border-[#434b5f] dark:bg-[#263649]"><td colSpan={columnCount} className="px-5 py-2"><div className="flex items-center gap-2"><span className="material-symbols-rounded text-base text-[#304674] dark:text-blue-400">folder_copy</span><span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{row.product_cluster_label || "TANPA CLUSTER"}</span><span className="text-[10px] font-medium text-slate-400">{pageClusterCounts[clusterKey]} SKU</span></div></td></tr>}
                                         <tr className={`group transition-colors ${bulkMode && selectedIds.has(row.id) ? "bg-[#eff4f8] dark:bg-[#263649]" : "hover:bg-[#f3f4f8] dark:hover:bg-[#2b3243]"}`}>
                                             {bulkMode && <td className="px-4 py-3"><SelectionCheckbox checked={selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} label={`Pilih SKU ${row.sku}`} /></td>}
                                             <td className="px-5 py-3"><button type="button" onClick={() => handleProductClick(row)} className="flex w-full min-w-0 items-center gap-3 text-left"><ProductImage row={row} /><div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><p className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#304674] dark:text-white">{row.name}</p>{row.is_bundle && <BundleBadge />}</div><p className="mt-0.5 truncate text-xs text-slate-500">{row.supplier_name || "Supplier belum ditentukan"}</p></div></button>{row.is_bundle && <BundleToggle row={row} expanded={expandedBundles.has(row.id)} onToggle={() => toggleBundle(row.id)} />}</td>
                                             <td className="px-4 py-3"><span className="block truncate font-mono text-[13px] font-bold text-slate-800 dark:text-slate-100">{String(row.sku || "").toUpperCase()}</span><div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">{row.variant_cluster_labels?.map((label) => <span key={label} className="text-[11px] font-medium text-[#476883] dark:text-[#b9d3e8]">{label}</span>)}</div></td>
                                             <td className="px-4 py-3 text-right"><AvailableStockLink row={row} /></td>
-                                            <td className="px-4 py-3 text-right">{canViewHpp ? (actionPermissions.hpp ? <button type="button" disabled={row.is_bundle} onClick={() => openValueModal(row, "hpp")} title={row.is_bundle ? "Dihitung dari komponen bundle" : "Edit HPP"} className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-800 transition-colors hover:bg-slate-100 hover:text-[#304674] disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:disabled:hover:text-slate-100"><span>{formatRp(row.hpp)}</span><span className="material-symbols-rounded text-[15px] text-slate-400">{row.is_bundle ? "calculate" : "edit"}</span></button> : <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">{formatRp(row.hpp)}</span>) : <span className="text-xs font-semibold text-slate-400">Akses dibatasi</span>}</td>
+                                            {canViewHpp && <td className="px-4 py-3 text-right">{actionPermissions.hpp ? <button type="button" disabled={row.is_bundle} onClick={() => openValueModal(row, "hpp")} title={row.is_bundle ? "Dihitung dari komponen bundle" : "Edit HPP"} className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-800 transition-colors hover:bg-slate-100 hover:text-[#304674] disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:disabled:hover:text-slate-100"><span>{formatRp(row.hpp)}</span><span className="material-symbols-rounded text-[15px] text-slate-400">{row.is_bundle ? "calculate" : "edit"}</span></button> : <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">{formatRp(row.hpp)}</span>}</td>}
                                             <td className="px-4 py-3"><SyncStatus row={row} /></td>
                                             <td className="px-4 py-3"><MatchStatus row={row} /></td>
                                             <td className="px-3 py-3"><div className={busyId === row.id ? "pointer-events-none opacity-50" : ""}><ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => navigate(`/stock-management?product=${item.master_product_id}&variant=${item.id}`)} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} /></div></td>
                                         </tr>
-                                        {row.is_bundle && expandedBundles.has(row.id) && <tr><td colSpan={bulkMode ? 8 : 7} className="px-5 pb-4 pt-0"><BundleContents row={row} /></td></tr>}
+                                        {row.is_bundle && expandedBundles.has(row.id) && <tr><td colSpan={columnCount} className="px-5 pb-4 pt-0"><BundleContents row={row} /></td></tr>}
                                         </React.Fragment>;
                                     })}
                                 </tbody>
@@ -1583,18 +1587,18 @@ export default function MasterProductPanel({ search = "", onManageSuppliers, sup
                                         <ActionMenu row={row} onEdit={(item) => setModal({ open: true, row: item, preset: null })} onCopy={copyAsNew} onEditStock={(item) => navigate(`/stock-management?product=${item.master_product_id}&variant=${item.id}`)} onEditHpp={(item) => openValueModal(item, "hpp")} onSupplier={openSupplierModal} onDelete={remove} onPush={push} permissions={actionPermissions} />
                                     </div>
 
-                                    <div className="mt-3 grid grid-cols-2 gap-2">
+                                    <div className={`mt-3 grid gap-2 ${canViewHpp ? "grid-cols-2" : "grid-cols-1"}`}>
                                         <div className="min-w-0 rounded-lg bg-[#eff4f8] px-2.5 py-2 dark:bg-[#263649]">
                                             <p className="text-[11px] font-semibold text-[#304674] dark:text-[#dbeaf8]">Stok Available</p>
                                             <AvailableStockLink row={row} align="left" compact />
                                         </div>
-                                        <div className="min-w-0 rounded-lg bg-[#f3f4f8] px-2.5 py-2 text-right dark:bg-[#2b3243]">
+                                        {canViewHpp && <div className="min-w-0 rounded-lg bg-[#f3f4f8] px-2.5 py-2 text-right dark:bg-[#2b3243]">
                                             <p className="text-[10px] font-semibold uppercase text-slate-400 dark:text-slate-500">HPP</p>
-                                            {canViewHpp ? <button type="button" disabled={row.is_bundle || !actionPermissions.hpp} onClick={() => openValueModal(row, "hpp")} className="mt-1 inline-flex max-w-full items-center gap-1 text-sm font-bold text-slate-900 disabled:cursor-default dark:text-white">
+                                            <button type="button" disabled={row.is_bundle || !actionPermissions.hpp} onClick={() => openValueModal(row, "hpp")} className="mt-1 inline-flex max-w-full items-center gap-1 text-sm font-bold text-slate-900 disabled:cursor-default dark:text-white">
                                                 <span className="truncate">{formatRp(row.hpp)}</span>
                                                 {(row.is_bundle || actionPermissions.hpp) && <span className="material-symbols-rounded shrink-0 text-[15px] text-slate-400">{row.is_bundle ? "calculate" : "edit"}</span>}
-                                            </button> : <p className="mt-1 text-xs font-semibold text-slate-400">Akses dibatasi</p>}
-                                        </div>
+                                            </button>
+                                        </div>}
                                     </div>
 
                                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-700/70">

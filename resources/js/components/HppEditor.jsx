@@ -6,6 +6,7 @@ function formatRp(n) {
 }
 
 export default function HppEditor({ type, id, hpp, hppSource = "marketplace", onSave, align = "right" }) {
+    const access = useAccess();
     const [editing, setEditing] = useState(false);
     const [value, setValue] = useState(hpp || 0);
     const [saving, setSaving] = useState(false);
@@ -27,6 +28,9 @@ export default function HppEditor({ type, id, hpp, hppSource = "marketplace", on
     };
 
     const justifyClass = { left: "justify-start", responsive: "justify-start md:justify-end" }[align] || "justify-end";
+
+    if (!access.can("products.hpp.view")) return <span className="text-xs text-slate-500 dark:text-slate-400">—</span>;
+    if (!access.can("products.hpp.edit")) return <span className="text-xs tabular-nums">{hpp ? formatRp(hpp) : "Belum diisi"}</span>;
 
     if (editing) {
         return (
@@ -63,3 +67,4 @@ export default function HppEditor({ type, id, hpp, hppSource = "marketplace", on
         </div>
     );
 }
+import { useAccess } from "../contexts/AccessContext";
